@@ -1,4 +1,4 @@
-import { CircleCheck } from "lucide-react";
+import { BackendStatus } from "@/components/backend-status";
 
 export default function Home() {
   return (
@@ -8,10 +8,7 @@ export default function Home() {
         An EMSI Rabat Deep Learning project investigating how to detect
         manipulated images and videos.
       </p>
-      <p className="mt-6 flex items-center gap-2 text-sm">
-        <CircleCheck aria-hidden="true" className="size-4" />
-        Frontend scaffold operational
-      </p>
+      <BackendStatus />
     </main>
   );
 }

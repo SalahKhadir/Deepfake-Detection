@@ -1,6 +1,6 @@
 # Backend development
 
-The FastAPI scaffold serves a typed liveness endpoint, OpenAPI, Swagger UI, and ReDoc. Integrated Compose and frontend/backend networking are scheduled for P0-04. PyTorch, TorchVision, OpenCV, and FFmpeg are deferred to P0-05. Training and fine-tuning will take place exclusively on remote GPUs. Local inference will use the CPU.
+The FastAPI scaffold serves a typed liveness endpoint, OpenAPI, Swagger UI, and ReDoc. Compose connects the Next.js server to FastAPI through the `backend` service name. PyTorch, TorchVision, OpenCV, and FFmpeg are deferred to P0-05. Training and fine-tuning will take place exclusively on remote GPUs. Local inference will use the CPU.
 
 ## Versions
 
@@ -24,7 +24,7 @@ The Dockerfile pins both images by digest. The `uv.lock` file pins the full depe
 
 ## Settings
 
-The application starts with defaults. To override a setting, pass an environment variable with `docker run --env`.
+The application starts with defaults. To override a setting, set the corresponding variable in the Compose environment or pass it with `docker run --env` for a standalone container.
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
@@ -35,7 +35,9 @@ The application starts with defaults. To override a setting, pass an environment
 
 ## Run in Docker
 
-From the repository root:
+From the repository root, run `docker compose up --build -d --wait` to start both services. Use `docker compose ps` to check health and `docker compose logs -f backend` to view API logs. The Next.js server uses `http://backend:8000` inside Compose. `BACKEND_PORT` changes the host-facing port only.
+
+For a standalone API container:
 
 ```sh
 docker build -t deepfake-backend:dev backend
@@ -47,7 +49,7 @@ docker run --rm --init \
 
 Uvicorn listens on `0.0.0.0:8000` in the container. Export `BACKEND_PORT` to select a different host port. The standalone workflow requires Docker Engine. The image builds the virtual environment at `/opt/venv` from the lockfile and starts Uvicorn directly as the non-root `app` user. Edit Python files in `backend/app/` on the host to trigger Uvicorn's reload. Rebuild after changing dependencies, tests, or Docker configuration.
 
-On Fedora, `Z` requests a private label when Docker-managed SELinux labeling is enabled. Keep the mount scoped to this project subdirectory. During validation, the mount and reload worked with Fedora SELinux enforcing. The daemon reported empty process and mount labels, so daemon-managed relabeling is unverified.
+On Fedora, `Z` requests a private label when Docker-managed SELinux labeling is enabled. Keep the mount scoped to this project subdirectory. The Compose and standalone bind mounts were validated with Fedora SELinux enforcing. Docker-managed relabeling was inactive on the tested daemon. See the [architecture guide](../docs/architecture.md) for diagnostic steps.
 
 ## HTTP endpoints
 
@@ -62,13 +64,13 @@ The Docker health check probes `/health` using the Python standard library.
 
 ## Validate
 
-Run these from the repository root after building the image:
+Run `docker compose build backend` from the repository root, then run:
 
 ```sh
-docker run --rm --network none deepfake-backend:dev uv lock --check
-docker run --rm --network none deepfake-backend:dev uv run --locked ruff check .
-docker run --rm --network none deepfake-backend:dev uv run --locked ruff format --check .
-docker run --rm --network none deepfake-backend:dev uv run --locked pytest -q
+docker run --rm --network none deepfake-detection-backend uv lock --check
+docker run --rm --network none deepfake-detection-backend uv run --locked ruff check .
+docker run --rm --network none deepfake-detection-backend uv run --locked ruff format --check .
+docker run --rm --network none deepfake-detection-backend uv run --locked pytest -q
 ```
 
 ## Update dependencies
@@ -84,7 +86,7 @@ Edit `backend/pyproject.toml` and regenerate the lockfile with the same Python a
   docker run --rm --user "$(id -u):$(id -g)" \
     --env UV_CACHE_DIR=/tmp/uv-cache \
     -v "$backend_lock_dir:/work:Z" -w /work \
-    deepfake-backend:dev uv lock
+    deepfake-detection-backend uv lock
   cp "$backend_lock_dir/uv.lock" backend/uv.lock
 )
 ```

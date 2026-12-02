@@ -1,0 +1,57 @@
+name: deepfake-detection
+
+services:
+  frontend:
+    build: ./frontend
+    init: true
+    environment:
+      BACKEND_INTERNAL_URL: "${BACKEND_INTERNAL_URL:-http://backend:8000}"
+    ports:
+      - target: 3000
+        published: "${FRONTEND_PORT:-3000}"
+        host_ip: 127.0.0.1
+    volumes:
+      - type: bind
+        source: ./frontend/src
+        target: /app/src
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - >-
+          fetch('http://127.0.0.1:3000/', { signal: AbortSignal.timeout(3000) })
+          .then((response) => { if (!response.ok) process.exitCode = 1; return response.body?.cancel(); })
+          .catch(() => { process.exitCode = 1; })
+      start_period: 15s
+      interval: 5s
+      timeout: 4s
+      retries: 3
+
+  backend:
+    build: ./backend
+    init: true
+    environment:
+      DEEPFAKE_API_NAME:
+      DEEPFAKE_API_VERSION:
+      DEEPFAKE_API_ENVIRONMENT:
+      DEEPFAKE_API_DEBUG:
+    ports:
+      - target: 8000
+        published: "${BACKEND_PORT:-8000}"
+        host_ip: 127.0.0.1
+    volumes:
+      - type: bind
+        source: ./backend/app
+        target: /app/app
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: Z

@@ -1,6 +1,6 @@
 # Frontend development
 
-The P0-02 scaffold serves one page with the project description and frontend status. The shared Docker Compose configuration is planned for P0-04. Media handling, backend integration, and inference are pending. All training and fine-tuning will run on remote GPU environments such as Kaggle or Google Colab. Local inference will use the CPU.
+The project status page makes a same-origin request to `/api/health` on load and on retry. It shows whether FastAPI is reachable. Media handling and inference are planned. All training and fine-tuning will run on remote GPUs, and local inference will use the CPU.
 
 ## Versions
 
@@ -24,7 +24,10 @@ Node 22 satisfies the Next.js and ESLint runtime requirements. React and React D
 ## Structure
 
 - `src/app/` contains the App Router page, root layout, and global Tailwind and shadcn/ui styles.
-- `src/components/` and `src/types/` are reserved for shared components and types.
+- `src/app/api/health/route.ts` checks FastAPI from the Next.js server.
+- `src/components/backend-status.tsx` displays the connection state and provides retry.
+- `src/lib/backend-health.ts` validates the expected liveness response shape.
+- `src/types/` is reserved for shared types.
 - `src/lib/utils.ts` exports the shadcn/ui class-name helper.
 - `components.json` configures shadcn/ui to use the `@/*` alias and Lucide icons.
 
@@ -33,28 +36,29 @@ Node 22 satisfies the Next.js and ESLint runtime requirements. React and React D
 From the repository root:
 
 ```sh
-docker build -t deepfake-frontend:dev frontend
-docker run --rm --init \
-  -p "127.0.0.1:${FRONTEND_PORT:-3000}:3000" \
-  -v "$PWD/frontend/src:/app/src:ro,Z" \
-  deepfake-frontend:dev
+docker compose up --build -d --wait
+docker compose ps
+docker compose logs -f frontend
 ```
 
-Open <http://localhost:3000>. To use a different host port, export `FRONTEND_PORT` before running the command. Next.js listens on `0.0.0.0:3000` inside the container.
+Open <http://localhost:3000>. Set `FRONTEND_PORT` to change the published port. Next.js listens on `0.0.0.0:3000` in the container. Its server reads `BACKEND_INTERNAL_URL` from the runtime environment, with Compose defaulting to `http://backend:8000`. The browser uses only the same-origin path `/api/health`.
 
-Edit files in `frontend/src/` on the host and leave the browser open. The source bind mount enables hot reload. Dependencies installed by `npm ci` and generated Next.js files stay inside the container. Rebuild the image and restart the container after changing dependencies or top-level configuration.
+Edit `frontend/src/` on the host for hot reload. The read-only mount leaves `node_modules` and writable `.next` output inside the container. Rebuild the image and recreate the service after changing dependencies or top-level frontend configuration. For Fedora behavior, see the [architecture guide](../docs/architecture.md).
 
-On Fedora, the `Z` option applies a private SELinux label to the source mount when Docker SELinux labeling is enabled. Use it on this project subdirectory only. The source mount is read-only in the container, and the server runs as the image's `node` user.
+## Health responses
+
+- `GET /` is the frontend's Docker liveness probe. The page remains available during backend outages.
+- `GET /api/health` returns HTTP 200 with `{"status":"ok","service":"deepfake-detection-api"}` after a valid backend response. It returns HTTP 503 with `{"status":"unavailable"}` when the upstream check fails. The upstream request has a two-second timeout. Responses use `Cache-Control: no-store`.
 
 ## Validate
 
-Run these from the repository root against the freshly built image:
+Build with `docker compose build frontend`, then run the checks in isolated containers:
 
 ```sh
-docker run --rm deepfake-frontend:dev npm run lint
-docker run --rm deepfake-frontend:dev npm run typecheck
-docker run --rm deepfake-frontend:dev npm run format:check
-docker run --rm deepfake-frontend:dev npm run build
+docker run --rm --network none deepfake-detection-frontend npm run lint
+docker run --rm --network none deepfake-detection-frontend npm run typecheck
+docker run --rm --network none deepfake-detection-frontend npm run format:check
+docker run --rm --network none deepfake-detection-frontend npm run build
 ```
 
-`npm run format` applies Prettier when run against a writable checkout. `npm start` serves the production output after `npm run build` in the same filesystem.
+These containers have independent build output and the production build can run without FastAPI. `npm run format` applies Prettier against a writable checkout. `npm start` serves the production output after `npm run build` in the same filesystem.
