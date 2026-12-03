@@ -1,6 +1,6 @@
 # Frontend development
 
-The project status page makes a same-origin request to `/api/health` on load and on retry. It shows whether FastAPI is reachable. The Next.js server also forwards image and video uploads and checks detector readiness.
+MédiaTrace is the French-language workspace for deepfake analysis. The home page checks model readiness, previews a selected image or video, and displays the model classification, scores and timings. Video reports show sampled-frame scores and can seek a playable preview.
 
 ## Versions
 
@@ -23,12 +23,12 @@ Node 22 satisfies the Next.js and ESLint runtime requirements. React and React D
 
 ## Structure
 
-- `src/app/` contains the App Router page, root layout, and global Tailwind and shadcn/ui styles.
-- `src/app/api/health/route.ts` checks FastAPI from the Next.js server.
-- `src/components/backend-status.tsx` displays the connection state and provides retry.
-- `src/lib/backend-health.ts` validates the expected liveness response shape.
-- `src/types/` is reserved for shared types.
-- `src/lib/utils.ts` exports the shadcn/ui class-name helper.
+- `src/app/` contains the home page, root layout, styles, and existing same-origin API proxy routes.
+- `src/components/detection-workspace.tsx` manages model readiness, media selection and running an analysis.
+- `src/components/media-preview.tsx` renders the local preview and media metadata.
+- `src/components/analysis-results.tsx` displays the classification, scores, timings and sampled frames.
+- `src/components/methodology.tsx` describes the model, inference pipeline and limitations.
+- `src/lib/detection-api.ts` validates API responses. `src/lib/media.ts` handles client-side file checks and display formatting.
 - `components.json` configures shadcn/ui to use the `@/*` alias and Lucide icons.
 
 ## Run in Docker
@@ -50,19 +50,11 @@ Edit `frontend/src/` on the host for hot reload. The read-only mount leaves `nod
 - `GET /` is the frontend's Docker liveness probe. The page remains available during backend outages.
 - `GET /api/health` returns HTTP 200 with `{"status":"ok","service":"deepfake-detection-api"}` after a valid backend response. It returns HTTP 503 with `{"status":"unavailable"}` when the upstream check fails. The upstream request has a two-second timeout. Responses use `Cache-Control: no-store`.
 
-## Wire an upload form
+## Demonstrate MédiaTrace
 
-Call `GET /api/ready` before enabling analysis. Append the selected file to a browser `FormData` instance under `file` and POST it to `/api/v1/analyze/image` or `/api/v1/analyze/video`. Let the browser generate the multipart Content-Type and boundary. On a non-2xx response, show the JSON `detail` and allow a retry on 503. The proxy streams the request to FastAPI, allowing up to 60 seconds for an image and 180 seconds for a video. Use the [API contract](../backend/README.md#analysis-api) for file limits and response fields.
+Use the locally downloaded pinned model artifacts documented in the [model README](../models/README.md#mvp-detector). After starting Compose, open the frontend and wait for **Modèle prêt**. Choose **Analyse d’image**, select a JPEG, PNG or WebP, and select **Lancer l’analyse**. Then choose **Analyse de vidéo**, select an MP4, MOV or WebM, and run another analysis. Video results show up to 12 sampled timestamps. Select a timestamp to seek when the local video preview supports playback. **Méthodologie** describes how to interpret the scores.
 
-```ts
-const data = new FormData();
-data.append("file", selectedFile);
-const response = await fetch("/api/v1/analyze/image", {
-  method: "POST",
-  body: data,
-});
-const analysis = await response.json();
-```
+The browser uses `GET /api/ready` for model readiness and falls back to `GET /api/health` when it needs to determine whether the backend is reachable. Analysis requests send one multipart field named `file` to `POST /api/v1/analyze/image` or `POST /api/v1/analyze/video`. The proxy streams requests to FastAPI and allows up to 60 seconds for image requests and 180 seconds for video requests. See the [backend API contract](../backend/README.md#analysis-api) for response fields and media limits.
 
 ## Validate
 
