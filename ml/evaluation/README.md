@@ -60,3 +60,33 @@ The default split is `test`. The evaluator honors the backend `DEEPFAKE_API_*` m
 - The confusion matrix uses `[real, fake]` for both axes, with ground truth on rows and predictions on columns. Accuracy, Precision, Recall and F1 use successfully scored samples. Coverage divides scored samples by attempted samples. Undefined ratios are JSON `null`, including coverage when a modality has no samples.
 
 An invalid manifest, unavailable checkpoint, or existing output directory stops the run. A completed run writes both reports and exits with code `1` if every selected sample failed, or `0` if at least one was scored. Review coverage and failures before comparing metrics. Check split independence and upstream dataset overlap when preparing the corpus.
+
+## Prepare the HiDF v1 pilot
+
+The [HiDF v1 release](https://zenodo.org/records/16140829) is licensed CC BY-NC 4.0. After approval, run `.\ml\evaluation\download_hidf.ps1` in PowerShell on `feat/backend-evaluation`. It fetches the two video archives and official metadata only, totaling 1,559,823,811 bytes. Verified files are reused. An interrupted transfer retains its `.part` file and resumes by offset on rerun if the server supports it. A size or MD5 mismatch keeps the file for inspection. The script never automatically restarts a rejected partial transfer.
+
+Prepare the corpus in the existing backend image. The checkout and verified source files are read-only in the container. Only the ignored processed-data directory is writable.
+
+```powershell
+$repo = (Get-Location).Path
+$processed = Join-Path $repo 'datasets/processed'
+New-Item -ItemType Directory -Force -Path $processed | Out-Null
+$argsForDocker = @(
+  'run', '--rm', '--pull=never', '--network', 'none'
+  '--mount', "type=bind,src=$repo,dst=/workspace,readonly"
+  '--mount', "type=bind,src=$processed,dst=/processed"
+  '--workdir', '/workspace', '--env', 'PYTHONPATH=/workspace/backend'
+  'deepfake-detection-backend:latest', 'python', '-m', 'ml.evaluation.prepare_hidf'
+  '--archives-dir', '/workspace/datasets/raw/hidf-v1'
+  '--output-dir', '/processed/hidf-v1/pilot'
+)
+docker @argsForDocker
+```
+
+The preparer verifies the official files before opening the archives. It assigns labels from the archives and joins each fake's documented base and donor IDs against the matching metadata roles. Pairing requires one unambiguous real member and verified metadata for both IDs. Connected components keep shared bases and donor image IDs together. Video and image IDs are separate namespaces. Optional `--reviewed-links` accepts a CSV with `kind,id,link`, where `kind` is `base` or `donor` and a shared `link` joins records whose source or identity has been independently verified.
+
+The default seed is `mediatrace-hidf-v1`. The sampler ranks groups and their variants by SHA-256. It fills paired video and image quotas from separate groups, logs failed candidates, and advances in the same order for replacements. Images use a common seek up to 1 s for each pair, with a shared fallback at 0 s. A run can finish below its target while retaining equal class counts within each modality. `--image-pairs` and `--video-pairs` allow smaller targets. An existing pilot directory is preserved. Use a new output directory for every revised run.
+
+Open the local `review.html` before inference. Verify facial visibility, the visual manipulation in the selected fake frames, official labels and provenance, and every cross-group flag in `near_duplicates.csv`. The 64-bit difference hash compares representative frames. It can miss similar content. Put rejected group IDs in a text file and rerun with `--exclude-groups` and a new output directory. When using identity links to regroup the corpus, review the new group IDs and flags again.
+
+The pilot directory contains `test.csv`, `summary.json`, `provenance.csv`, `exclusions.csv` and the local media. Pass the pilot directory itself as `--dataset-root` when the evaluation is authorized. Keep the source archives, raw metadata and media out of Git. The image task measures frames from HiDF video face swaps. HiDF does not provide a complete identity or source map, and the pretrained checkpoint's training inventory is unavailable. Grouping and deduplication reduce overlap within the pilot. The dataset and model provenance leave possible overlap with pretraining or fine-tuning media.
