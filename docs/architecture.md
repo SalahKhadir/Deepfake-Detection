@@ -2,7 +2,7 @@
 
 ## Request path and ports
 
-The browser opens Next.js at `http://localhost:3000`. The project page checks connectivity by making a same-origin request to `/api/health`. The Next.js server reads `BACKEND_INTERNAL_URL` at request time and sends a GET to FastAPI's `/health` through Compose's default network. Compose resolves `backend` by service name. The backend URL is server-side configuration.
+The browser opens MédiaTrace at `http://localhost:3000`. It checks the model with the same-origin `/api/ready` route and sends image and video uploads to `/api/v1/analyze/image` and `/api/v1/analyze/video`. Next.js reads `BACKEND_INTERNAL_URL` at request time and forwards the requests to FastAPI. Compose resolves `backend` by service name. [Architecture and sequence diagrams](diagrammes.md)
 
 | Service | Compose port | Default host binding |
 | --- | --- | --- |
@@ -15,8 +15,8 @@ Compose starts with no `.env` file. Override `FRONTEND_PORT`, `BACKEND_PORT`, or
 
 - FastAPI's Docker probe checks `GET /health` for application liveness.
 - Next.js's Docker probe checks `GET /` for frontend liveness. Compose waits for backend health before initially starting Next.js.
-- The browser uses `GET /api/health` for actual backend connectivity. Next.js returns HTTP 200 with `{"status":"ok","service":"deepfake-detection-api"}` for a validated backend response. A failed or invalid response returns HTTP 503 with `{"status":"unavailable"}`. The upstream check has a two-second timeout, and the response is never cached. The page stays available and offers retry.
-- Model readiness and inference are planned for later assignments.
+- FastAPI loads the verified model at startup. `GET /ready`, exposed to the browser at `GET /api/ready`, returns HTTP 200 with the model information or HTTP 503 when the model is unavailable.
+- When the readiness check cannot establish whether FastAPI is reachable, the browser falls back to `GET /api/health`. Next.js returns HTTP 200 with `{"status":"ok","service":"deepfake-detection-api"}` for a validated liveness response, or HTTP 503 with `{"status":"unavailable"}` on failure. The page stays available and offers retry.
 
 ## Source and dependencies
 
@@ -24,9 +24,7 @@ Compose mounts `frontend/src` and `backend/app` read-only inside non-root contai
 
 The backend image now includes a CPU-only PyTorch and TorchVision runtime, headless OpenCV, NumPy, Pillow, and Debian FFmpeg and FFprobe. uv assigns only the two PyTorch packages to the official CPU index. PyPI supplies the other Python packages. The Docker workflow targets Linux amd64 and arm64 wheels. Runtime validation covered Linux amd64. The backend guide records the exact versions, tested media, and image size.
 
-The FastAPI startup path and liveness probe are independent of the ML libraries. Synthetic runtime tests cover CPU execution and selected media operations. A trained deepfake detection model and an application inference pipeline are future work.
-
-All training and fine-tuning will take place on remote GPUs. The local application will use the CPU for inference. See the [architecture decision](decisions/0001-cpu-runtime-and-remote-training.md) and [ML workflow](../ml/README.md).
+The backend loads the pinned pretrained checkpoint from the read-only `models/` mount and performs inference locally on the CPU. If the checkpoint fails to load, the service can still report liveness while reporting the model as unavailable. Synthetic runtime tests cover CPU execution and media operations independently of the checkpoint. [Model acquisition and provenance](../models/README.md) · [API limits and response fields](../backend/README.md#analysis-api)
 
 ## Operations and troubleshooting
 
