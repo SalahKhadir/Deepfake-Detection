@@ -1,0 +1,5 @@
+sample_id,relative_path,media_type,ground_truth,source,split,group_id
+image-real,images/example-real.jpg,image,real,example-source-v1,test,image-group-1
+image-fake,images/example-fake.jpg,image,fake,example-source-v1,test,image-group-1
+video-real,videos/example-real.mp4,video,real,example-source-v1,test,video-group-1
+video-fake,videos/example-fake.mp4,video,fake,example-source-v1,test,video-group-1
