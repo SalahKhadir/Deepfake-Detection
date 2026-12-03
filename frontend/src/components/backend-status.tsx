@@ -1,4 +1,4 @@
-import { RotateCw } from "lucide-react";
+import { useRef } from "react";
 
 import type { Readiness } from "@/lib/detection-api";
 
@@ -16,21 +16,25 @@ export function BackendStatus({
   status: Readiness["status"];
   onRetry: () => void;
 }) {
+  const label = useRef<HTMLSpanElement>(null);
+
   return (
     <div className="readiness" data-state={status}>
-      <span className="readiness-label" role="status">
+      <span className="readiness-label" role="status" ref={label} tabIndex={-1}>
         <span className="status-dot" aria-hidden="true" />
         {statusMessages[status]}
       </span>
       {(status === "unavailable" || status === "unreachable") && (
         <button
           type="button"
-          className="icon-button"
-          onClick={onRetry}
-          aria-label="Revérifier l’état du modèle"
-          title="Réessayer"
+          className="retry-button"
+          onClick={() => {
+            label.current?.focus();
+            onRetry();
+          }}
+          aria-label="Réessayer la vérification du modèle"
         >
-          <RotateCw size={15} aria-hidden="true" />
+          Réessayer
         </button>
       )}
     </div>

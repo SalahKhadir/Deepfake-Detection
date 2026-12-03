@@ -3,7 +3,7 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "MédiaTrace — Détection de deepfakes",
+  title: "MédiaTrace | Détection de deepfakes",
   description: "Analyse d’images et de vidéos par un détecteur de deepfakes.",
 };
 

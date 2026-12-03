@@ -1,32 +1,20 @@
-import {
-  ArrowUpRight,
-  Cpu,
-  Film,
-  Image as ImageIcon,
-  Info,
-} from "lucide-react";
-
 const pipelines = [
   {
-    title: "Analyse d’image",
-    icon: ImageIcon,
+    title: "Image",
     steps: [
-      "Envoi",
-      "Décodage",
-      "Prétraitement",
-      "Inférence ViT",
-      "Scores Real / Fake",
+      "Décoder",
+      "Préparer l’image",
+      "Appliquer le ViT",
+      "Lire les scores Real et Fake",
     ],
   },
   {
-    title: "Analyse de vidéo",
-    icon: Film,
+    title: "Vidéo",
     steps: [
-      "Envoi",
-      "Échantillonnage",
-      "Inférence par image",
-      "Moyenne des scores",
-      "Classe finale",
+      "Prélever des images",
+      "Appliquer le ViT à chacune",
+      "Moyenner les scores",
+      "Déterminer la classe",
     ],
   },
 ];
@@ -41,17 +29,10 @@ export function Methodology() {
     >
       <div className="shell methodology-inner">
         <h2 id="methodology-title">Méthodologie</h2>
-        <p className="methodology-intro">
-          Un même classifieur analyse les images et les images extraites des
-          vidéos.
-        </p>
         <div className="pipelines">
-          {pipelines.map(({ title, icon: Icon, steps }) => (
-            <div className="method-card" key={title}>
-              <h3>
-                <Icon size={18} aria-hidden="true" />
-                {title}
-              </h3>
+          {pipelines.map(({ title, steps }) => (
+            <div className="pipeline-row" key={title}>
+              <h3>{title}</h3>
               <ol className="pipeline">
                 {steps.map((step) => (
                   <li key={step}>{step}</li>
@@ -61,14 +42,11 @@ export function Methodology() {
           ))}
         </div>
         <div className="method-details">
-          <div className="method-card">
-            <h3>
-              <Cpu size={19} aria-hidden="true" />
-              Le modèle
-            </h3>
+          <section className="model-reference">
+            <h3>Le modèle</h3>
             <p>
-              L’équipe a intégré le Vision Transformer préentraîné par dima806.
-              L’évaluation scientifique du modèle est en cours.
+              Dima806 a préentraîné le Vision Transformer (ViT). L’équipe l’a
+              intégré et poursuit son évaluation scientifique.
             </p>
             <dl className="model-spec">
               <div>
@@ -77,46 +55,41 @@ export function Methodology() {
               </div>
               <div>
                 <dt>Sortie</dt>
-                <dd>Classification binaire Real / Fake</dd>
+                <dd>Scores de classification Real et Fake</dd>
               </div>
               <div>
                 <dt>Exécution</dt>
-                <dd>PyTorch sur CPU local, sans API d’inférence externe</dd>
+                <dd>PyTorch sur le processeur du serveur local</dd>
               </div>
             </dl>
             <a
               className="model-link"
               href="https://huggingface.co/dima806/deepfake_vs_real_image_detection"
             >
-              Modèle d’origine sur Hugging Face{" "}
-              <ArrowUpRight size={15} aria-hidden="true" />
+              Fiche du modèle sur Hugging Face
             </a>
-          </div>
-          <div className="method-card">
-            <h3>
-              <Info size={19} aria-hidden="true" />
-              Limites du modèle
-            </h3>
+          </section>
+          <section className="model-limits">
+            <h3>Limites du modèle</h3>
             <ul className="limitations">
               <li>
-                Les prédictions peuvent contenir des faux positifs et des faux
-                négatifs.
+                Le modèle peut produire des faux positifs et des faux négatifs.
               </li>
               <li>
-                Les scores sont non calibrés et le seuil de décision est
+                Les scores ne sont pas calibrés et le seuil de décision reste
                 provisoire.
               </li>
               <li>
-                L’échantillonnage vidéo peut manquer une manipulation brève. Le
-                modèle traite les images séparément, sans réseau temporel et
-                sans analyse audio.
+                L’échantillonnage peut manquer une manipulation brève. Le modèle
+                traite les images séparément, sans analyser leurs relations dans
+                le temps ni le son.
               </li>
               <li>
                 Les résultats sont indicatifs et ne constituent pas une preuve
                 forensique.
               </li>
             </ul>
-          </div>
+          </section>
         </div>
       </div>
     </section>

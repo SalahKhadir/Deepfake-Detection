@@ -1,6 +1,5 @@
 "use client";
 
-import { Film, Image as ImageIcon } from "lucide-react";
 import { useState, type RefObject } from "react";
 
 import type { MediaType } from "@/lib/detection-api";
@@ -28,7 +27,6 @@ export function MediaPreview({
 }) {
   const [details, setDetails] = useState<PreviewDetails>();
   const [previewFailed, setPreviewFailed] = useState(false);
-  const Icon = mode === "image" ? ImageIcon : Film;
 
   function failPreview() {
     setPreviewFailed(true);
@@ -41,13 +39,11 @@ export function MediaPreview({
       <div className="preview-stage">
         {previewFailed ? (
           <div className="preview-fallback">
-            <Icon size={24} aria-hidden="true" />
             <p>Aperçu indisponible dans ce navigateur.</p>
-            <p>Vous pouvez quand même soumettre le fichier au détecteur.</p>
+            <p>Vous pouvez lancer l’analyse de ce fichier.</p>
           </div>
         ) : mode === "image" ? (
-          // A local object URL is already validated by the browser's image decoder.
-          // eslint-disable-next-line @next/next/no-img-element
+          // eslint-disable-next-line @next/next/no-img-element -- The browser loads this local blob URL directly.
           <img
             src={url}
             alt="Aperçu de l’image sélectionnée"
@@ -81,7 +77,6 @@ export function MediaPreview({
         )}
       </div>
       <div className="file-details">
-        <Icon size={19} aria-hidden="true" />
         <div>
           <p className="file-name">{file.name}</p>
           <ul className="file-meta" aria-label="Caractéristiques du fichier">
@@ -101,8 +96,8 @@ export function MediaPreview({
       {details?.duration !== undefined &&
         details.duration > videoMaxSeconds && (
           <p className="duration-note">
-            L’aperçu indique une durée supérieure à 60 s. Le serveur vérifiera
-            la durée du fichier.
+            L’aperçu dépasse 60 s. Le serveur vérifie la durée exacte du
+            fichier.
           </p>
         )}
     </div>

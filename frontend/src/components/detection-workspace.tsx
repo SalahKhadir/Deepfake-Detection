@@ -1,11 +1,9 @@
 "use client";
 
 import {
-  ArrowRight,
   CircleAlert,
   Film,
   Image as ImageIcon,
-  LoaderCircle,
   ScanLine,
   Upload,
 } from "lucide-react";
@@ -183,12 +181,7 @@ export function DetectionWorkspace({ children }: { children: ReactNode }) {
           tabIndex={-1}
         >
           <div className="workspace-intro">
-            <p className="section-label">Forensique numérique</p>
             <h1 id="workspace-title">Détection de deepfakes</h1>
-            <p>
-              Analysez une image ou une vidéo pour repérer de possibles
-              manipulations.
-            </p>
           </div>
           <div className="workspace-grid">
             <section
@@ -196,9 +189,6 @@ export function DetectionWorkspace({ children }: { children: ReactNode }) {
               aria-labelledby="media-title"
             >
               <div className="panel-heading">
-                <span className="panel-icon">
-                  <Upload size={19} aria-hidden="true" />
-                </span>
                 <h2 id="media-title">Média à analyser</h2>
               </div>
               <div className="upload-body">
@@ -255,31 +245,25 @@ export function DetectionWorkspace({ children }: { children: ReactNode }) {
                   }}
                   onDrop={receiveDrop}
                 >
-                  <div hidden={selection === null}>
-                    {selection && (
-                      <MediaPreview
-                        key={selection.url}
-                        file={selection.file}
-                        url={selection.url}
-                        mode={mode}
-                        videoRef={video}
-                        onVideoReady={setVideoReady}
-                      />
-                    )}
-                  </div>
-                  <div
-                    hidden={selection !== null}
-                    className="drop-instructions"
-                  >
-                    <span className="upload-symbol">
-                      <Upload size={26} strokeWidth={1.7} aria-hidden="true" />
-                    </span>
-                    <p className="drop-title">
-                      {mode === "image"
-                        ? "Déposez votre image ici"
-                        : "Déposez votre vidéo ici"}
-                    </p>
-                  </div>
+                  {selection ? (
+                    <MediaPreview
+                      key={selection.url}
+                      file={selection.file}
+                      url={selection.url}
+                      mode={mode}
+                      videoRef={video}
+                      onVideoReady={setVideoReady}
+                    />
+                  ) : (
+                    <div className="drop-instructions">
+                      <Upload size={21} aria-hidden="true" />
+                      <p className="drop-title">
+                        {mode === "image"
+                          ? "Déposez une image ici"
+                          : "Déposez une vidéo ici"}
+                      </p>
+                    </div>
+                  )}
                   <div className="file-actions">
                     <button
                       ref={uploadButton}
@@ -290,7 +274,7 @@ export function DetectionWorkspace({ children }: { children: ReactNode }) {
                     >
                       {selection
                         ? "Remplacer le fichier"
-                        : "Parcourir les fichiers"}
+                        : "Choisir un fichier"}
                     </button>
                     {selection && (
                       <button
@@ -298,12 +282,13 @@ export function DetectionWorkspace({ children }: { children: ReactNode }) {
                         type="button"
                         onClick={removeMedia}
                       >
-                        Retirer
+                        Retirer le fichier
                       </button>
                     )}
                   </div>
                   <p id="upload-limits" className="upload-limits">
                     {options.formats} · {options.limits}
+                    {mode === "video" && " · Jusqu’à 12 images analysées"}
                   </p>
                 </div>
                 {selectionError && (
@@ -332,34 +317,21 @@ export function DetectionWorkspace({ children }: { children: ReactNode }) {
                       : analysisError
                         ? "Réessayer l’analyse"
                         : "Lancer l’analyse"}
-                    {processing ? (
-                      <LoaderCircle
-                        size={18}
-                        className="spinner"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <ArrowRight size={18} aria-hidden="true" />
-                    )}
                   </button>
                   {readiness.status !== "ready" && selection && (
                     <p className="submit-note">
                       {readiness.status === "checking"
-                        ? "Vérification de la disponibilité du modèle…"
-                        : "Vérifiez l’état du modèle dans l’en-tête pour relancer l’analyse."}
+                        ? "Vérification du modèle en cours."
+                        : "Utilisez le bouton Réessayer dans l’en-tête."}
                     </p>
                   )}
                 </div>
               </div>
-              <p className="upload-footnote">
-                {mode === "video"
-                  ? "Jusqu’à 12 images échantillonnées par vidéo."
-                  : "Inférence sur le serveur local."}
-              </p>
             </section>
             <AnalysisResults
               result={result}
               processing={processing}
+              failed={analysisError !== null}
               onSeek={videoReady ? seekVideo : undefined}
             />
           </div>

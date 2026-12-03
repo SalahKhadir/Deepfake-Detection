@@ -1,11 +1,3 @@
-import {
-  Activity,
-  ChartNoAxesColumn,
-  CircleAlert,
-  CircleCheck,
-  LoaderCircle,
-} from "lucide-react";
-
 import type { AnalysisResult } from "@/lib/detection-api";
 import {
   formatMilliseconds,
@@ -17,47 +9,43 @@ import {
 export function AnalysisResults({
   result,
   processing,
+  failed,
   onSeek,
 }: {
   result: AnalysisResult | null;
   processing: boolean;
+  failed: boolean;
   onSeek?: (timestamp: number) => void;
 }) {
   const isFake = result?.prediction === "fake";
-  const VerdictIcon = isFake ? CircleAlert : CircleCheck;
 
   return (
     <div className="results-column">
-      <section className="panel result-panel" aria-labelledby="results-title">
+      <section className="result-panel" aria-labelledby="results-title">
         <div className="panel-heading">
-          <span className="panel-icon">
-            <Activity size={19} aria-hidden="true" />
-          </span>
-          <h2 id="results-title">Résultat de la détection</h2>
+          <h2 id="results-title">Résultat de l’analyse</h2>
         </div>
         <div className="result-content" aria-busy={processing}>
           {!result ? (
             <div className="result-empty">
-              <div className="result-symbol" aria-hidden="true">
-                {processing ? (
-                  <LoaderCircle className="spinner" size={27} />
-                ) : (
-                  <ChartNoAxesColumn size={28} />
-                )}
-              </div>
               <p className="empty-title">
-                {processing ? "Analyse en cours" : "En attente d’un média"}
+                {processing
+                  ? "Analyse en cours"
+                  : failed
+                    ? "Analyse impossible"
+                    : "Aucun résultat"}
               </p>
               <p>
                 {processing
-                  ? "Le modèle analyse le fichier soumis. L’aperçu reste disponible pendant le traitement."
-                  : "La classification et les scores du modèle apparaîtront ici après l’analyse."}
+                  ? "Le modèle traite votre fichier."
+                  : failed
+                    ? "Consultez le message dans la zone de sélection du fichier."
+                    : "Sélectionnez un fichier, puis lancez l’analyse."}
               </p>
             </div>
           ) : (
             <>
               <div className="verdict" data-prediction={result.prediction}>
-                <VerdictIcon size={23} aria-hidden="true" />
                 <div>
                   <p className="verdict-title">
                     {isFake
@@ -65,16 +53,15 @@ export function AnalysisResults({
                       : "Média potentiellement authentique"}
                   </p>
                   <p>
-                    Classe prédite
-                    {result.media_type === "video" ? " (agrégée)" : ""} ·{" "}
-                    <strong>{isFake ? "Fake" : "Real"}</strong>
+                    {result.media_type === "video"
+                      ? "Classe de la vidéo"
+                      : "Classe de l’image"}{" "}
+                    · <strong>{isFake ? "Fake" : "Real"}</strong>
                   </p>
                 </div>
               </div>
 
-              <h3 className="scores-heading">
-                Scores de classification du modèle
-              </h3>
+              <h3 className="scores-heading">Scores du modèle</h3>
               <div className="score-list">
                 {(["real", "fake"] as const).map((label) => (
                   <div key={label} className="score" data-score={label}>
@@ -90,6 +77,9 @@ export function AnalysisResults({
                   </div>
                 ))}
               </div>
+              <p className="result-footnote">
+                Le modèle produit des scores indicatifs et non calibrés.
+              </p>
 
               <dl className="result-metadata">
                 <div>
@@ -120,13 +110,10 @@ export function AnalysisResults({
             </>
           )}
         </div>
-        <p className="result-footnote">
-          Les scores du modèle sont indicatifs et non calibrés.
-        </p>
+        {result?.media_type === "video" && (
+          <FrameScores result={result} onSeek={onSeek} />
+        )}
       </section>
-      {result?.media_type === "video" && (
-        <FrameScores result={result} onSeek={onSeek} />
-      )}
     </div>
   );
 }
@@ -139,21 +126,14 @@ function FrameScores({
   onSeek?: (timestamp: number) => void;
 }) {
   return (
-    <section className="panel frame-panel" aria-labelledby="frames-title">
-      <div className="panel-heading">
-        <span className="panel-icon">
-          <ChartNoAxesColumn size={19} aria-hidden="true" />
-        </span>
-        <div>
-          <h2 id="frames-title">Images échantillonnées</h2>
-          <p>
-            {result.frames_analyzed}{" "}
-            {result.frames_analyzed === 1 ? "image" : "images"} ·{" "}
-            {onSeek
-              ? "Sélectionnez un instant pour déplacer la lecture."
-              : "Scores par instant d’échantillonnage."}
-          </p>
-        </div>
+    <section className="frame-panel" aria-labelledby="frames-title">
+      <div className="frame-heading">
+        <h2 id="frames-title">Images échantillonnées</h2>
+        <p>
+          {result.frames_analyzed}{" "}
+          {result.frames_analyzed === 1 ? "image analysée" : "images analysées"}
+          {onSeek && " · Sélectionnez un temps pour accéder à ce passage."}
+        </p>
       </div>
       <div className="frame-content">
         <div className="frame-grid" aria-hidden="true">
@@ -197,7 +177,7 @@ function FrameScores({
           })}
         </ol>
         <p className="frame-note">
-          La prédiction vidéo agrège les scores des images échantillonnées.
+          La classe de la vidéo dépend de la moyenne de ces scores.
         </p>
       </div>
     </section>
