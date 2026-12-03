@@ -1,0 +1,118 @@
+name: Continuous Integration
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DOCKER_BUILD_RECORD_UPLOAD: "false"
+
+jobs:
+  frontend-ci:
+    name: Frontend CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+          version: v0.38.1
+      - name: Build and load frontend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./frontend
+          platforms: linux/amd64
+          tags: deepfake-detection-ci-frontend:latest
+          load: true
+          push: false
+          cache-from: type=gha,scope=deepfake-frontend,version=2
+          cache-to: type=gha,scope=deepfake-frontend,version=2,mode=max,timeout=5m,ignore-error=true
+      - name: Lint, typecheck, format check, and build offline
+        shell: bash
+        run: |
+          docker run --rm --network none deepfake-detection-ci-frontend:latest sh -ec '
+            npm run lint
+            npm run typecheck
+            npm run format:check
+            npm run build
+          '
+
+  backend-ci:
+    name: Backend CI
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+          version: v0.38.1
+      - name: Build and load CPU backend
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./backend
+          platforms: linux/amd64
+          tags: deepfake-detection-ci-backend:latest
+          load: true
+          push: false
+          cache-from: type=gha,scope=deepfake-backend,version=2
+          cache-to: type=gha,scope=deepfake-backend,version=2,mode=max,timeout=5m,ignore-error=true
+      - name: Check lock, lint, format, and test offline
+        shell: bash
+        run: |
+          docker run --rm --network none deepfake-detection-ci-backend:latest sh -ec '
+            uv lock --check
+            uv run --locked ruff check .
+            uv run --locked ruff format --check .
+            uv run --locked pytest -q
+          '
+
+  integration-ci:
+    name: Integration CI
+    needs: [frontend-ci, backend-ci]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          driver: docker-container
+          version: v0.38.1
+      - name: Build and load frontend from cache when available
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./frontend
+          platforms: linux/amd64
+          tags: deepfake-detection-ci-frontend:latest
+          load: true
+          push: false
+          cache-from: type=gha,scope=deepfake-frontend,version=2
+      - name: Build and load backend from cache when available
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ./backend
+          platforms: linux/amd64
+          tags: deepfake-detection-ci-backend:latest
+          load: true
+          push: false
+          cache-from: type=gha,scope=deepfake-backend,version=2
+      - name: Verify Compose health and connectivity
+        shell: bash
+        run: bash .github/scripts/compose-smoke.sh
