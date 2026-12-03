@@ -57,4 +57,4 @@ Start with the first failed step in the Actions job. For a build failure, distin
 
 CI verifies the application and CPU runtime with synthetic inputs. Model training and fine-tuning belong in the remote experiment workflow because they need a separately selected GPU environment, approved data, and scientific evaluation. This phase establishes validation. Deployment and image publishing are deferred.
 
-P0-06 covers local workflow syntax and static checks, equivalent Docker builds, component checks, and the Compose smoke test. GitHub-hosted execution and remote cache behavior are pending the first authorized run in P0-07. The inspected private GitHub repository currently defaults to `chore/compose-integration`; reconcile the default branch with the intended `main` workflow in P0-07 under separate authorization.
+The repository default branch is `main`. The [first hosted run on published main](https://github.com/SalahKhadir/Deepfake-Detection/actions/runs/47003997546) records the result of hosted validation. Check the run and job conclusions before reporting a pass, and inspect the build logs for actual cache imports, exports, and reused layers.
