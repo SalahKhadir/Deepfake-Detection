@@ -5,8 +5,13 @@ description = "FastAPI backend for the Deepfake Detection academic project."
 requires-python = ">=3.12,<3.13"
 dependencies = [
   "fastapi==0.165.0",
+  "numpy==2.5.5",
+  "opencv-python-headless==4.14.0.94",
+  "pillow==12.3.0",
   "pydantic==2.14.4",
   "pydantic-settings==2.16.3",
+  "torch==2.14.1+cpu",
+  "torchvision==0.29.1+cpu",
   "uvicorn==0.55.0",
 ]
 
@@ -19,6 +24,19 @@ dev = [
 
 [tool.uv]
 package = false
+environments = [
+  "sys_platform == 'linux' and platform_machine == 'x86_64'",
+  "sys_platform == 'linux' and platform_machine == 'aarch64'",
+]
+
+[tool.uv.sources]
+torch = { index = "pytorch-cpu" }
+torchvision = { index = "pytorch-cpu" }
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
 
 [tool.ruff]
 target-version = "py312"

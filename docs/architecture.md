@@ -22,7 +22,11 @@ Compose starts with no `.env` file. Override `FRONTEND_PORT`, `BACKEND_PORT`, or
 
 Compose mounts `frontend/src` and `backend/app` read-only inside non-root containers. Edits to files in those directories reload automatically. The frontend image installs from `package-lock.json` with `npm ci` and keeps `node_modules` and writable `.next` output inside the container. The backend image installs with `uv sync --locked` and keeps the virtual environment in `/opt/venv`. Rebuild and recreate services after changing dependencies, top-level framework settings, or Dockerfiles. Compose environment changes require recreation with `docker compose up -d --wait`.
 
-Training and fine-tuning will take place exclusively in remote GPU environments. The local application will use the CPU for future inference. PyTorch, TorchVision, OpenCV, and FFmpeg are scheduled for P0-05.
+The backend image now includes a CPU-only PyTorch and TorchVision runtime, headless OpenCV, NumPy, Pillow, and Debian FFmpeg and FFprobe. uv assigns only the two PyTorch packages to the official CPU index. PyPI supplies the other Python packages. The Docker workflow targets Linux amd64 and arm64 wheels. Runtime validation covered Linux amd64. The backend guide records the exact versions, tested media, and image size.
+
+The FastAPI startup path and liveness probe are independent of the ML libraries. Synthetic runtime tests cover CPU execution and selected media operations. A trained deepfake detection model and an application inference pipeline are future work.
+
+All training and fine-tuning will take place on remote GPUs. The local application will use the CPU for inference. See the [architecture decision](decisions/0001-cpu-runtime-and-remote-training.md) and [ML workflow](../ml/README.md).
 
 ## Operations and troubleshooting
 

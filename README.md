@@ -10,13 +10,13 @@ This academic project will evaluate deep learning methods for detecting manipula
 
 ## Current status
 
-Phase 0 now includes a Docker Compose workflow for Next.js and FastAPI. The project status page checks live backend connectivity, supports retry, and stays available during backend outages. FastAPI serves liveness and API documentation. Media handling and inference are planned for later assignments.
+Phase 0 now includes a Docker Compose workflow for Next.js and FastAPI. The project status page checks live backend connectivity, supports retry, and stays available during backend outages. FastAPI serves liveness and API documentation. The backend image includes a CPU-only PyTorch and media runtime verified with synthetic inputs. The project has yet to select or train a deepfake detection model. Media uploads and application inference are planned.
 
 ## Architecture and stack
 
 - **Frontend** — Next.js and React with strict TypeScript, Tailwind CSS, shadcn/ui, and Lucide React. The project status page reports backend connectivity.
 - **Backend** — FastAPI on Python 3.12, with Pydantic validation and uv for dependency management. The scaffold serves `GET /health`, Swagger UI, ReDoc, and OpenAPI.
-- **Machine learning** — PyTorch, TorchVision, OpenCV, and FFmpeg are deferred to P0-05. Training and fine-tuning will run exclusively in remote GPU environments such as Kaggle or Google Colab. The local application will perform CPU inference only. An optional JupyterLab container may support exploratory work.
+- **Machine learning** — The local Docker image includes CPU PyTorch, TorchVision, headless OpenCV, NumPy, Pillow, FFmpeg, and FFprobe. All training and fine-tuning will run remotely. The eventual local inference path will use the CPU.
 - **Development and CI** — Docker and Docker Compose for local services, with GitHub Actions planned for automated validation.
 
 ## Repository organization
@@ -25,7 +25,7 @@ Phase 0 now includes a Docker Compose workflow for Next.js and FastAPI. The proj
 | --- | --- |
 | [`frontend/`](frontend/README.md) | Web scaffold and Docker development instructions |
 | [`backend/`](backend/README.md) | API scaffold, tests, and Docker development instructions |
-| `ml/` | Notebooks, training, evaluation, configuration, and experiments |
+| [`ml/`](ml/README.md) | Remote GPU experiment workflow and workspace |
 | [`datasets/`](datasets/README.md) | Local dataset directories and versioned split manifests |
 | [`models/`](models/README.md) | Model artifact management |
 | [`docs/`](docs/architecture.md) | Local architecture, decisions, and academic report |

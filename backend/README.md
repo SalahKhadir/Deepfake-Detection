@@ -1,6 +1,6 @@
 # Backend development
 
-The FastAPI scaffold serves a typed liveness endpoint, OpenAPI, Swagger UI, and ReDoc. Compose connects the Next.js server to FastAPI through the `backend` service name. PyTorch, TorchVision, OpenCV, and FFmpeg are deferred to P0-05. Training and fine-tuning will take place exclusively on remote GPUs. Local inference will use the CPU.
+The FastAPI scaffold serves a typed liveness endpoint, OpenAPI, Swagger UI, and ReDoc. Compose connects the Next.js server to FastAPI through the `backend` service name. The image includes a CPU-only deep learning and media runtime. Model selection and application inference are future work. Training and fine-tuning will take place exclusively on remote GPUs.
 
 ## Versions
 
@@ -11,7 +11,29 @@ The FastAPI scaffold serves a typed liveness endpoint, OpenAPI, Swagger UI, and 
 | Application | FastAPI 0.165.0, Pydantic 2.14.4, Pydantic Settings 2.16.3, Uvicorn 0.55.0 |
 | Development | Pytest 9.1.1, HTTPX 0.28.1, Ruff 0.16.10 |
 
-The Dockerfile pins both images by digest. The `uv.lock` file pins the full dependency graph. Tests use HTTPX's in-process ASGI transport and run without a socket connection.
+The Dockerfile pins Python and uv by digest. The lockfile records exact Python packages and platform-specific distribution hashes. API tests use HTTPX's in-process ASGI transport.
+
+## CPU and media runtime
+
+| Package | Locked version |
+| --- | --- |
+| PyTorch | `2.14.1+cpu` |
+| TorchVision | `0.29.1+cpu` |
+| Headless OpenCV | `4.14.0.94` |
+| NumPy | `2.5.5` |
+| Pillow | `12.3.0` |
+
+[PyTorch's CPU installation matrix](https://pytorch.org/get-started/previous-versions/#v2141) pairs PyTorch 2.14.1 with TorchVision 0.29.1. uv explicitly assigns those packages to `https://download.pytorch.org/whl/cpu`. Other Python packages come from PyPI. Docker installs from the lock with `--no-build` to use published wheels.
+
+The lock covers Linux amd64 (x86-64) and Linux arm64 (AArch64) containers with Python 3.12. Both architectures have locked wheels for the five ML packages. Build and runtime testing was performed on amd64. Treat arm64 as wheel-checked until a teammate validates it on an arm64 Docker host. Run the containerized workflow on other host operating systems.
+
+The installed torch build reported `USE_CUDA=0`, `USE_ROCM=OFF`, and `USE_XPU=OFF`. The Python environment contains no accelerator runtime packages. Debian's FFmpeg package brings required system multimedia dependencies such as Mesa DRI, VA-API, and an OpenCL loader. The development containers expose no GPU devices.
+
+FFmpeg and FFprobe both reported `5.1.9-0+deb12u1` on amd64, from Debian package `ffmpeg 7:5.1.9-0+deb12u1`. The Dockerfile installs the Debian package without recommendations and clears the apt lists. FFmpeg and its Debian dependency versions are resolved from the live Bookworm repositories, so the resulting image is not guaranteed to be bit-for-bit reproducible.
+
+Docker's reported local image size on amd64 grew from **307,703,447 bytes** to **2,276,603,696 bytes** (about **308 MB** to **2.28 GB**). This is the image-size metric from `docker image inspect`, which differs from registry transfer size and incremental disk usage.
+
+The smoke tests run offline with synthetic inputs. They cover CPU matrix multiplication, a fixed-weight linear layer in inference mode, a TorchVision RGB transform, a PNG round trip with OpenCV and Pillow, and FFV1 in Matroska. The video has four 32×24 frames at 4 fps, with metadata verified by FFprobe and a frame decoded by OpenCV. These checks cover that media sample and the runtime. Model availability and broader codec support are future work.
 
 ## Structure
 
@@ -20,7 +42,8 @@ The Dockerfile pins both images by digest. The `uv.lock` file pins the full depe
 - `app/core/config.py` defines the typed settings.
 - `app/schemas/` defines the response model.
 - `app/services/`, `app/preprocessing/`, and `app/inference/` reserve space for later work.
-- `tests/` covers liveness, its OpenAPI schema, API documentation, and unknown routes.
+- `tests/test_health.py` covers liveness, its OpenAPI schema, API documentation, and unknown routes.
+- `tests/test_ml_runtime.py` verifies CPU and media runtime capabilities using synthetic inputs. The tests are independent of later scientific model evaluations.
 
 ## Settings
 
