@@ -3,14 +3,13 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Deepfake Detection",
-  description:
-    "An EMSI Rabat Deep Learning project on image and video deepfakes.",
+  title: "MédiaTrace — Détection de deepfakes",
+  description: "Analyse d’images et de vidéos par un détecteur de deepfakes.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="fr">
       <body>{children}</body>
     </html>
   );
