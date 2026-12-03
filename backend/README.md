@@ -1,6 +1,6 @@
 # Backend development
 
-The FastAPI scaffold serves a typed liveness endpoint, OpenAPI, Swagger UI, and ReDoc. Compose connects the Next.js server to FastAPI through the `backend` service name. The image includes a CPU-only deep learning and media runtime. Model selection and application inference are future work. Training and fine-tuning will take place exclusively on remote GPUs.
+FastAPI runs a pinned pretrained ViT detector on the CPU. Compose connects Next.js to the backend through the `backend` service name. The API serves image and video analysis, model readiness, liveness, OpenAPI, Swagger UI and ReDoc.
 
 ## Versions
 
@@ -9,6 +9,7 @@ The FastAPI scaffold serves a typed liveness endpoint, OpenAPI, Swagger UI, and 
 | Container runtime | Python 3.12.16 on Debian Bookworm Slim |
 | Dependency manager | uv 0.13.7 |
 | Application | FastAPI 0.165.0, Pydantic 2.14.4, Pydantic Settings 2.16.3, Uvicorn 0.55.0 |
+| Inference and uploads | Transformers 4.57.6, python-multipart 0.0.34 |
 | Development | Pytest 9.1.1, HTTPX 0.28.1, Ruff 0.16.10 |
 
 The Dockerfile pins Python and uv by digest. The lockfile records exact Python packages and platform-specific distribution hashes. API tests use HTTPX's in-process ASGI transport.
@@ -33,15 +34,17 @@ FFmpeg and FFprobe both reported `5.1.9-0+deb12u1` on amd64, from Debian package
 
 Docker's reported local image size on amd64 grew from **307,703,447 bytes** to **2,276,603,696 bytes** (about **308 MB** to **2.28 GB**). This is the image-size metric from `docker image inspect`, which differs from registry transfer size and incremental disk usage.
 
-The smoke tests run offline with synthetic inputs. They cover CPU matrix multiplication, a fixed-weight linear layer in inference mode, a TorchVision RGB transform, a PNG round trip with OpenCV and Pillow, and FFV1 in Matroska. The video has four 32×24 frames at 4 fps, with metadata verified by FFprobe and a frame decoded by OpenCV. These checks cover that media sample and the runtime. Model availability and broader codec support are future work.
+The smoke tests run offline with synthetic inputs. They cover CPU matrix multiplication, a fixed-weight linear layer in inference mode, a TorchVision RGB transform, a PNG round trip with OpenCV and Pillow, and FFV1 in Matroska. The video has four 32×24 frames at 4 fps, with metadata verified by FFprobe and a frame decoded by OpenCV. These checks cover that media sample and the runtime.
 
 ## Structure
 
-- `app/main.py` configures the FastAPI application and includes the API router.
-- `app/api/` defines the router and the liveness route.
+- `app/main.py` configures the FastAPI application and loads the detector in the worker lifespan and includes the API router.
+- `app/api/` defines the routes for analysis, readiness and liveness.
 - `app/core/config.py` defines the typed settings.
-- `app/schemas/` defines the response model.
-- `app/services/`, `app/preprocessing/`, and `app/inference/` reserve space for later work.
+- `app/schemas/` defines the typed API responses.
+- `app/preprocessing/` validates and decodes media.
+- `app/inference/` acquires model artifacts, classifies RGB images and aggregates frame scores.
+- `tests/test_analysis.py` exercises uploads and real media decoding offline with a stub classifier.
 - `tests/test_health.py` covers liveness, its OpenAPI schema, API documentation, and unknown routes.
 - `tests/test_ml_runtime.py` verifies CPU and media runtime capabilities using synthetic inputs. The tests are independent of later scientific model evaluations.
 
@@ -55,10 +58,17 @@ The application starts with defaults. To override a setting, set the correspondi
 | `DEEPFAKE_API_VERSION` | `0.1.0` | OpenAPI version metadata |
 | `DEEPFAKE_API_ENVIRONMENT` | `development` | Environment label. Accepts `development`, `test`, or `production`. |
 | `DEEPFAKE_API_DEBUG` | `false` | FastAPI debug mode |
+| `DEEPFAKE_API_IMAGE_MAX_BYTES` | 10,485,760 | Image file limit in bytes |
+| `DEEPFAKE_API_IMAGE_MAX_PIXELS` | 25,000,000 | Decoded image pixel limit |
+| `DEEPFAKE_API_VIDEO_MAX_BYTES` | 52,428,800 | Video file limit in bytes |
+| `DEEPFAKE_API_VIDEO_MAX_SECONDS` | 60 | Video duration limit |
+| `DEEPFAKE_API_VIDEO_MAX_FRAMES` | 12 | Frame sampling cap, configurable from 1 to 12 |
+| `DEEPFAKE_API_VIDEO_MAX_PIXELS` | 8,294,400 | Video stream pixel limit |
+| `DEEPFAKE_API_INFERENCE_THREADS` | 2 | PyTorch intra-op CPU threads per worker |
 
 ## Run in Docker
 
-From the repository root, run `docker compose up --build -d --wait` to start both services. Use `docker compose ps` to check health and `docker compose logs -f backend` to view API logs. The Next.js server uses `http://backend:8000` inside Compose. `BACKEND_PORT` changes the host-facing port only.
+Acquire the weights using the copy-paste [model download command](../models/README.md#mvp-detector). From the repository root, run `docker compose up --build -d --wait` to start both services. Use `docker compose ps` to check health and `docker compose logs -f backend` to view API logs. The Next.js server uses `http://backend:8000` inside Compose. `BACKEND_PORT` changes the host-facing port only.
 
 For a standalone API container:
 
@@ -67,6 +77,7 @@ docker build -t deepfake-backend:dev backend
 docker run --rm --init \
   -p "127.0.0.1:${BACKEND_PORT:-8000}:8000" \
   -v "$PWD/backend/app:/app/app:ro,Z" \
+  -v "$PWD/models:/models:ro,z" \
   deepfake-backend:dev
 ```
 
@@ -79,15 +90,49 @@ On Fedora, `Z` requests a private label when Docker-managed SELinux labeling is 
 | URL | Behavior |
 | --- | --- |
 | <http://localhost:8000/health> | HTTP 200 with `{"status":"ok","service":"deepfake-detection-api"}`. Reports API process liveness only. |
+| <http://localhost:8000/ready> | HTTP 200 with `status: ready` and model metadata after successfully loading verified artifacts. HTTP 503 otherwise. |
 | <http://localhost:8000/docs> | Swagger UI |
 | <http://localhost:8000/redoc> | ReDoc |
 | <http://localhost:8000/openapi.json> | OpenAPI schema, including the typed health response |
 
 The Docker health check probes `/health` using the Python standard library.
 
+## Analysis API
+
+| Backend | Same-origin Next.js | Method and media |
+| --- | --- | --- |
+| `/api/v1/analyze/image` | `/api/v1/analyze/image` | POST JPEG, PNG or WebP, up to 10 MiB |
+| `/api/v1/analyze/video` | `/api/v1/analyze/video` | POST MP4, MOV or WebM, up to 50 MiB and 60 seconds |
+| `/ready` | `/api/ready` | GET model readiness |
+
+Send one multipart file under the field name `file`. Use the frontend port for same-origin requests, or use the backend port for the direct API.
+
+```sh
+curl --fail-with-body -F 'file=@./image.jpg' http://localhost:3000/api/v1/analyze/image
+curl --fail-with-body -F 'file=@./clip.mp4' http://localhost:3000/api/v1/analyze/video
+```
+
+The JSON response contains:
+
+| Field | Shape |
+| --- | --- |
+| `media_type`, `prediction` | `image` or `video`, and `real` or `fake` |
+| `scores` | `{ "real": number, "fake": number }`, each in [0, 1] |
+| `model` | `{ "name": string, "architecture": string }` |
+| `processing_time_ms` | Backend decode, inference and aggregation time, in whole milliseconds |
+| `inference_time_ms` | Time spent in model-specific preprocessing and CPU inference, in whole milliseconds |
+| `frames_analyzed` | 1 for images, actual sample count for videos |
+| `frames` | Empty array for an image. Each video entry includes `frame_index`, `timestamp_seconds`, `fake_score` and `real_score`. |
+
+Errors return JSON with a string field `detail`. HTTP 400 indicates corrupt or undecodable media, 413 indicates a byte, duration or pixel limit, 415 indicates a recognized unsupported format, 422 indicates an invalid or incomplete multipart request, and 503 indicates model or proxy unavailability or a busy worker.
+
+The backend checks decoded content, applies image EXIF orientation and converts to RGB. The pinned processor resizes and normalizes the RGB pixels for the CPU ViT. For a video, FFprobe checks the first actual video stream and FFmpeg seeks to approximately evenly spaced sample times from the start of the clip. The reported timestamp is the requested seek time. The backend uses the arithmetic mean of the sampled scores. An upload must finish within 30 seconds, and each worker handles one analysis upload at a time. A concurrent request receives HTTP 503. Use a fresh file request when retrying.
+
+The team uses an upstream pretrained checkpoint. Softmax class scores and the default fake threshold of 0.5 are uncalibrated. Frame sampling can miss brief manipulations. The model scores whole RGB inputs and has no temporal or audio analysis. Results are indicative and should never serve as definitive forensic evidence. Measure scientific accuracy with genuinely labeled test media.
+
 ## Validate
 
-Run `docker compose build backend` from the repository root, then run:
+The tests below run without weights. For a genuine model smoke test, mount the verified artifacts, check readiness, and use the image and video commands above. Run `docker compose build backend` from the repository root, then run:
 
 ```sh
 docker run --rm --network none deepfake-detection-backend uv lock --check
