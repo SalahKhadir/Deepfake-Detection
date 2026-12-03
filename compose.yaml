@@ -43,6 +43,13 @@ services:
       DEEPFAKE_API_VERSION:
       DEEPFAKE_API_ENVIRONMENT:
       DEEPFAKE_API_DEBUG:
+      DEEPFAKE_API_IMAGE_MAX_BYTES:
+      DEEPFAKE_API_IMAGE_MAX_PIXELS:
+      DEEPFAKE_API_VIDEO_MAX_BYTES:
+      DEEPFAKE_API_VIDEO_MAX_SECONDS:
+      DEEPFAKE_API_VIDEO_MAX_FRAMES:
+      DEEPFAKE_API_VIDEO_MAX_PIXELS:
+      DEEPFAKE_API_INFERENCE_THREADS:
     ports:
       - target: 8000
         published: "${BACKEND_PORT:-8000}"
@@ -55,3 +62,10 @@ services:
         bind:
           create_host_path: false
           selinux: Z
+      - type: bind
+        source: ./models
+        target: /models
+        read_only: true
+        bind:
+          create_host_path: false
+          selinux: z

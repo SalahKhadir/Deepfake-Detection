@@ -1,6 +1,6 @@
 # Frontend development
 
-The project status page makes a same-origin request to `/api/health` on load and on retry. It shows whether FastAPI is reachable. Media handling and inference are planned. All training and fine-tuning will run on remote GPUs, and local inference will use the CPU.
+The project status page makes a same-origin request to `/api/health` on load and on retry. It shows whether FastAPI is reachable. The Next.js server also forwards image and video uploads and checks detector readiness.
 
 ## Versions
 
@@ -41,7 +41,7 @@ docker compose ps
 docker compose logs -f frontend
 ```
 
-Open <http://localhost:3000>. Set `FRONTEND_PORT` to change the published port. Next.js listens on `0.0.0.0:3000` in the container. Its server reads `BACKEND_INTERNAL_URL` from the runtime environment, with Compose defaulting to `http://backend:8000`. The browser uses only the same-origin path `/api/health`.
+Open <http://localhost:3000>. Set `FRONTEND_PORT` to change the published port. Next.js listens on `0.0.0.0:3000` in the container. Its server reads `BACKEND_INTERNAL_URL` from the runtime environment, with Compose defaulting to `http://backend:8000`. Browser requests use same-origin API paths.
 
 Edit `frontend/src/` on the host for hot reload. The read-only mount leaves `node_modules` and writable `.next` output inside the container. Rebuild the image and recreate the service after changing dependencies or top-level frontend configuration. For Fedora behavior, see the [architecture guide](../docs/architecture.md).
 
@@ -49,6 +49,20 @@ Edit `frontend/src/` on the host for hot reload. The read-only mount leaves `nod
 
 - `GET /` is the frontend's Docker liveness probe. The page remains available during backend outages.
 - `GET /api/health` returns HTTP 200 with `{"status":"ok","service":"deepfake-detection-api"}` after a valid backend response. It returns HTTP 503 with `{"status":"unavailable"}` when the upstream check fails. The upstream request has a two-second timeout. Responses use `Cache-Control: no-store`.
+
+## Wire an upload form
+
+Call `GET /api/ready` before enabling analysis. Append the selected file to a browser `FormData` instance under `file` and POST it to `/api/v1/analyze/image` or `/api/v1/analyze/video`. Let the browser generate the multipart Content-Type and boundary. On a non-2xx response, show the JSON `detail` and allow a retry on 503. The proxy streams the request to FastAPI, allowing up to 60 seconds for an image and 180 seconds for a video. Use the [API contract](../backend/README.md#analysis-api) for file limits and response fields.
+
+```ts
+const data = new FormData();
+data.append("file", selectedFile);
+const response = await fetch("/api/v1/analyze/image", {
+  method: "POST",
+  body: data,
+});
+const analysis = await response.json();
+```
 
 ## Validate
 

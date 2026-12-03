@@ -10,13 +10,13 @@ This academic project will evaluate deep learning methods for detecting manipula
 
 ## Current status
 
-Phase 0 now includes a Docker Compose workflow for Next.js and FastAPI. The project status page checks live backend connectivity, supports retry, and stays available during backend outages. FastAPI serves liveness and API documentation. The backend image includes a CPU-only PyTorch and media runtime verified with synthetic inputs. The project has yet to select or train a deepfake detection model. Media uploads and application inference are planned.
+The Docker Compose stack includes a working CPU inference MVP. FastAPI analyzes image and video uploads using a pinned pretrained ViT detector. Next.js exposes same-origin analysis and readiness routes for the frontend integration. The existing status page continues to show backend connectivity.
 
 ## Architecture and stack
 
 - **Frontend** — Next.js and React with strict TypeScript, Tailwind CSS, shadcn/ui, and Lucide React. The project status page reports backend connectivity.
-- **Backend** — FastAPI on Python 3.12, with Pydantic validation and uv for dependency management. The scaffold serves `GET /health`, Swagger UI, ReDoc, and OpenAPI.
-- **Machine learning** — The local Docker image includes CPU PyTorch, TorchVision, headless OpenCV, NumPy, Pillow, FFmpeg, and FFprobe. All training and fine-tuning will run remotely. The eventual local inference path will use the CPU.
+- **Backend** — FastAPI on Python 3.12, with Pydantic validation and uv for dependency management. The API serves analysis, readiness, liveness and interactive documentation.
+- **Machine learning** — The local Docker image includes CPU PyTorch, TorchVision, headless OpenCV, NumPy, Pillow, FFmpeg, and FFprobe. Inference runs on the CPU. The team used an upstream checkpoint and did no training for this MVP.
 - **Development and CI** — Docker and Docker Compose for local services. The GitHub Actions workflow validates both components and their integration. GitHub runs the workflow for pushes to main and pull requests targeting main.
 
 ## Repository organization
@@ -36,11 +36,15 @@ Phase 0 now includes a Docker Compose workflow for Next.js and FastAPI. The proj
 From the repository root, with Docker Engine and the Compose plugin:
 
 ```sh
-docker compose config --quiet
+docker compose build backend
+docker run --rm --user "$(id -u):$(id -g)" \
+  -v "$PWD/models:/models:z" deepfake-detection-backend \
+  python -m app.inference.download
 docker compose up --build -d --wait
-docker compose ps
-docker compose logs -f frontend backend
+curl --fail-with-body http://localhost:8000/ready
 ```
+
+The first model acquisition requires internet access. The pinned artifact stays under the ignored `models/artifacts/` directory and can be reused offline. See the [model guide](models/README.md) for provenance and the [API guide](backend/README.md#analysis-api) for upload commands, response fields and limits.
 
 Open the [project page](http://localhost:3000), [backend liveness endpoint](http://localhost:8000/health), or [Swagger UI](http://localhost:8000/docs). Compose uses defaults without an environment file. For overrides, export `FRONTEND_PORT` or `BACKEND_PORT`, or copy `.env.example` to `.env` and edit those values. Both host ports bind to loopback. Port 8888 is reserved for optional JupyterLab work outside this stack.
 
@@ -59,7 +63,7 @@ docker compose up --build -d --wait
 docker compose ps
 ```
 
-The backend includes the CPU runtime for future inference. The project has yet to train or ship a detection model, and the development workflow requires no local training. Both developers must complete P0-08 independently and record their workstation results. Linux amd64 is validated. ARM64 wheels are available in the lockfile, with runtime validation still required on ARM64.
+Follow the model download steps above to enable inference. Both workstations use the same public Apache 2.0 checkpoint. Both developers must complete P0-08 independently and record their workstation results. Linux amd64 is validated. ARM64 wheels are available in the lockfile, with runtime validation still required on ARM64.
 
 ## Continuous integration
 
@@ -67,6 +71,6 @@ The [CI guide](docs/ci.md) describes the three jobs, Docker commands for reprodu
 
 ## Responsible use
 
-Use media you are authorized to process and respect dataset licenses, consent, and privacy requirements. Detection scores are estimates. Review findings in context before making decisions that affect people.
+Use media you are authorized to process and respect dataset licenses, consent, and privacy requirements. Video results aggregate sampled frame scores. Results are indicative and should never serve as definitive forensic evidence. Scientific accuracy requires genuinely labeled test media.
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for the development workflow.
