@@ -17,7 +17,7 @@ Phase 0 now includes a Docker Compose workflow for Next.js and FastAPI. The proj
 - **Frontend** — Next.js and React with strict TypeScript, Tailwind CSS, shadcn/ui, and Lucide React. The project status page reports backend connectivity.
 - **Backend** — FastAPI on Python 3.12, with Pydantic validation and uv for dependency management. The scaffold serves `GET /health`, Swagger UI, ReDoc, and OpenAPI.
 - **Machine learning** — The local Docker image includes CPU PyTorch, TorchVision, headless OpenCV, NumPy, Pillow, FFmpeg, and FFprobe. All training and fine-tuning will run remotely. The eventual local inference path will use the CPU.
-- **Development and CI** — Docker and Docker Compose for local services. The GitHub Actions workflow validates both components and their integration. GitHub-hosted execution is pending P0-07.
+- **Development and CI** — Docker and Docker Compose for local services. The GitHub Actions workflow validates both components and their integration. GitHub runs the workflow for pushes to main and pull requests targeting main.
 
 ## Repository organization
 
@@ -48,9 +48,22 @@ Edit `frontend/src/` or `backend/app/` for hot reload. Rebuild and recreate afte
 
 See the [architecture guide](docs/architecture.md) for network boundaries, checks, port conflicts, and Fedora SELinux behavior. The [frontend guide](frontend/README.md) and [backend guide](backend/README.md) record pinned versions and service-specific commands.
 
+## Teammate onboarding
+
+Accept the GitHub invitation and sign in to the account with access before cloning the private repository. Git, Docker Engine, and the Compose plugin are the primary host prerequisites. The images provide Node.js, Python, PyTorch, and FFmpeg.
+
+```sh
+git clone https://github.com/SalahKhadir/Deepfake-Detection.git
+cd Deepfake-Detection
+docker compose up --build -d --wait
+docker compose ps
+```
+
+The backend includes the CPU runtime for future inference. The project has yet to train or ship a detection model, and the development workflow requires no local training. Both developers must complete P0-08 independently and record their workstation results. Linux amd64 is validated. ARM64 wheels are available in the lockfile, with runtime validation still required on ARM64.
+
 ## Continuous integration
 
-The [CI guide](docs/ci.md) describes the three jobs, Docker commands for reproducing checks locally, cache behavior, and how to diagnose failures. The workflow was validated locally. Its first GitHub-hosted run is pending authorized publication in P0-07.
+The [CI guide](docs/ci.md) describes the three jobs, Docker commands for reproducing checks locally, cache behavior, and how to diagnose failures. See the [published main run](https://github.com/SalahKhadir/Deepfake-Detection/actions/runs/47003997546) for hosted results.
 
 ## Responsible use
 
