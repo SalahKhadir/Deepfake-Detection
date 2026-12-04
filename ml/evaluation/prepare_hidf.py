@@ -422,6 +422,31 @@ def write_review(stage: Path, rows: list[dict], flags: list[dict]) -> None:
     )
 
 
+def historical_exclusions(path: Path) -> dict[str, set[str]]:
+    fields = ("group_id", "base_id", "donor_id", "source_sha256", "sample_sha256")
+    exclusions: dict[str, set[str]] = {field: set() for field in fields}
+    with path.open(encoding="utf-8-sig", newline="") as file:
+        reader = csv.DictReader(file, strict=True)
+        if not set(fields) <= set(reader.fieldnames or ()):
+            raise ValueError(
+                "Historical provenance is missing identity or hash columns"
+            )
+        for row in reader:
+            for field in fields:
+                value = (row[field] or "").strip()
+                if not value or (
+                    field.endswith("sha256")
+                    and not re.fullmatch(r"[0-9a-f]{64}", value)
+                ):
+                    raise ValueError(
+                        f"Invalid historical {field} at line {reader.line_num}"
+                    )
+                exclusions[field].add(value)
+    if not exclusions["group_id"]:
+        raise ValueError("Historical provenance is empty")
+    return exclusions
+
+
 def prepare(
     raw: Path,
     output: Path,
@@ -430,11 +455,20 @@ def prepare(
     targets: dict[str, int],
     rejected_groups: set[str],
     reviewed_links: dict[str, set[str]] | None = None,
+    *,
+    exclude_provenance: Path | None = None,
+    split: str = "test",
 ) -> dict:
     if output.exists() or output.is_symlink():
         raise FileExistsError(f"Output already exists: {output}")
     inputs = verify_inputs(raw)
     bases, donors, metadata = metadata_ids(raw / "metadata.csv")
+    previous = (
+        historical_exclusions(exclude_provenance)
+        if exclude_provenance
+        else defaultdict(set)
+    )
+    manifest_name = f"{split}.csv"
     output.parent.mkdir(parents=True, exist_ok=True)
 
     with ExitStack() as stack:
@@ -457,6 +491,19 @@ def prepare(
         }
         pairs, exclusions = find_pairs(members["real"], members["fake"], bases, donors)
         groups = group_pairs(pairs, seed, reviewed_links)
+        historical_groups = {
+            group_id
+            for group_id, variants in groups
+            if group_id in previous["group_id"]
+            or any(
+                pair.base in previous["base_id"] or pair.donor in previous["donor_id"]
+                for pair in variants
+            )
+        }
+        exclusions.extend(
+            {"group_id": group_id, "reason": "historical_provenance"}
+            for group_id in sorted(historical_groups)
+        )
         unknown_groups = rejected_groups - {group_id for group_id, _ in groups}
         if unknown_groups:
             raise ValueError(
@@ -466,13 +513,16 @@ def prepare(
         provenance: list[dict] = []
         near: list[dict] = []
         fingerprints: list[tuple[str, str, int]] = []
-        accepted_hashes: set[str] = set()
+        historical_hashes = previous["source_sha256"] | previous["sample_sha256"]
+        accepted_hashes = set(historical_hashes)
         accepted_pixels: set[str] = set()
         counts = dict.fromkeys(targets, 0)
         next_media = "video"
         attempted_groups = 0
 
         for group_id, variants in groups:
+            if group_id in historical_groups:
+                continue
             eligible = [media for media in targets if counts[media] < targets[media]]
             if not eligible:
                 break
@@ -493,6 +543,12 @@ def prepare(
                         pair_hashes: set[str] = set()
                         for label, asset in assets.items():
                             digests = {asset.source_digest, asset.digest}
+                            if digests & historical_hashes:
+                                raise RejectedMedia(
+                                    label,
+                                    "historical_duplicate_bytes",
+                                    "SHA-256 in historical provenance",
+                                )
                             if digests & (accepted_hashes | pair_hashes):
                                 raise RejectedMedia(
                                     label, "duplicate_bytes", "SHA-256 already seen"
@@ -532,7 +588,7 @@ def prepare(
                             "media_type": media,
                             "ground_truth": label,
                             "source": SOURCE,
-                            "split": "test",
+                            "split": split,
                             "group_id": group_id,
                         }
                         rows.append(row)
@@ -569,9 +625,9 @@ def prepare(
                     counts[media] += 1
                     break
 
-        write_csv(stage / "test.csv", MANIFEST_FIELDS, rows)
+        write_csv(stage / manifest_name, MANIFEST_FIELDS, rows)
         if rows:
-            read_manifest((stage / "test.csv").read_bytes(), stage, "test")
+            read_manifest((stage / manifest_name).read_bytes(), stage, split)
         write_csv(stage / "provenance.csv", PROVENANCE_FIELDS, provenance)
         write_csv(stage / "exclusions.csv", EXCLUSION_FIELDS, exclusions)
         write_csv(stage / "near_duplicates.csv", NEAR_FIELDS, near)
@@ -579,6 +635,11 @@ def prepare(
         summary = {
             "source": SOURCE,
             "seed": seed,
+            "split": split,
+            "historical_provenance_sha256": sha256(exclude_provenance)
+            if exclude_provenance
+            else None,
+            "historical_groups_excluded": len(historical_groups),
             "inputs": inputs,
             "metadata": metadata,
             "archive_mp4_members": {
@@ -605,7 +666,7 @@ def prepare(
             "exclusions": dict(Counter(row["reason"] for row in exclusions)),
             "near_duplicate_flags": len(near),
             "near_duplicate_max_hamming_distance": NEAR_DISTANCE,
-            "manifest_sha256": sha256(stage / "test.csv"),
+            "manifest_sha256": sha256(stage / manifest_name),
             "settings": settings.model_dump(
                 include={
                     "image_max_bytes",
@@ -638,6 +699,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--seed", default="mediatrace-hidf-v1")
     parser.add_argument("--image-pairs", type=int, default=50)
     parser.add_argument("--video-pairs", type=int, default=10)
+    parser.add_argument("--split", choices=("test", "development"), default="test")
+    parser.add_argument(
+        "--exclude-provenance",
+        type=Path,
+        help="historical media, groups, base IDs and donors to exclude",
+    )
     parser.add_argument(
         "--exclude-groups", type=Path, help="reviewed group IDs, one per line"
     )
@@ -666,6 +733,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             {"image": args.image_pairs, "video": args.video_pairs},
             excluded,
             links,
+            exclude_provenance=args.exclude_provenance,
+            split=args.split,
         )
     except (OSError, ValueError, BadZipFile, csv.Error) as error:
         parser.error(str(error))

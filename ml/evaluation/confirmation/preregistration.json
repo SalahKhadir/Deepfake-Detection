@@ -1,0 +1,174 @@
+{
+  "aggregation": "mean_frame_scores",
+  "arms": [
+    "vit_full",
+    "vit_aligned",
+    "gend_aligned"
+  ],
+  "combined_provenance_sha256": "36429a877006b2b0eff085ae1fb9a47227289a8130d13c78af7af80c139e0ae5",
+  "confirmation": {
+    "eligibility": "Both quotas, balanced labels, verified official ZIP provenance and both media limits, no unresolved known overlap. Stop before scores if short.",
+    "history_fields": [
+      "group_id",
+      "base_id",
+      "donor_id",
+      "sample_sha256",
+      "source_sha256",
+      "archive + archive_member"
+    ],
+    "pairs": {
+      "image": 25,
+      "video": 15
+    },
+    "proximity": "Exclude all suspect selected groups at exact RGB match or <=5 dHash bits between groups, including historical reference frames. Refill deterministically before inference.",
+    "scoring_failures": "An unscored sample fails the completeness gate for its modality. No outcome-based changes or exclusions.",
+    "seed": "mediatrace-hidf-gend-confirm-v1",
+    "split": "test"
+  },
+  "criterion": {
+    "image": {
+      "fake_recall_min": 0.6,
+      "fpr_max": 0.2,
+      "processing_p95_ms_max": 5000
+    },
+    "video": {
+      "fake_recall_min": 0.6,
+      "fpr_max": 0.2,
+      "processing_p95_ms_max": 20000
+    }
+  },
+  "decision_arms": [
+    "vit_full",
+    "gend_aligned"
+  ],
+  "docker_image_id": "sha256:5089ef3af8332a9051f322d27e4aaa2a3d248c04d70f1ce4947ac6ca14b5850e",
+  "docker_options": [
+    "--pull=never",
+    "--network",
+    "none",
+    "--memory",
+    "5g"
+  ],
+  "frozen_source_sha256": {
+    "backend/Dockerfile": "01f0b228c5755f1fffc89e156c43d580cb0f74e25f63d10e2ba17734bc458df4",
+    "backend/app/core/config.py": "82e80f71e3fb80af964b3dc976c1a1b699fa2724f00cf6fdbcfb3499fead646d",
+    "backend/app/inference/analysis.py": "1387300285da2c336aff4efe2a793bc8f08b1d2b8185a7cad5b046e1e99bee19",
+    "backend/app/inference/detector.py": "9028c5eddf4d7c7c1ae5f40d29c4146151176bec8d26081a9bf5365157f35cca",
+    "backend/app/inference/model_spec.py": "00b7814a4717768a78562fcfa0527c229ca3b396ebfcaba92635a7ef7839ddda",
+    "backend/app/preprocessing/media.py": "ddf70b7ec6394bad90716c98deaf7880a34c52caf17b78e137e66988cdc45c0a",
+    "backend/uv.lock": "7ff95b52af5b61b9464fa75b2f8e3d6c4f91da5795158a2fe26af94db8befd57",
+    "ml/evaluation/GEN_D.md": "e56437c9264c81addd53f6892d7fb9b62990f7c30e36246c9164ecc0dfa4dec0",
+    "ml/evaluation/README.md": "2d11998f9fc98f2335349888a09907c4a5f3e2329db56e05ecde4e8548c6c02a",
+    "ml/evaluation/compare_face_crop.py": "d9dc1143552c4d122875bf0febd07e54ae796c685ea5e35dba023f765c2b6732",
+    "ml/evaluation/compare_gend.py": "6ab5220f924424236440ab617c741f3bc29970a742cd75e60bc14b6f11b9d9a6",
+    "ml/evaluation/evaluate.py": "95bba0251046081f6e122463411ab4aeb9ccacac1552faf1eb5bb53218f4faba",
+    "ml/evaluation/gend.py": "94bdc022fdcee596afc7926dc0553d62cc4951bc863ba2b97eb3816b791750d2",
+    "ml/evaluation/prepare_hidf.py": "b678cbefb88eba870964897d091e3cbfc3dd18f008244a017d4815fd624984cf",
+    "ml/evaluation/test_compare_face_crop.py": "267257e048b8e21d0f04ef23416fc8b41e403950189d72d0f60e022451ce0d4f",
+    "ml/evaluation/test_compare_gend.py": "d4f9bebe4be58765c55c95c6bcfb66b0be6373891fedb02ba8b3274980990e4c"
+  },
+  "gend": {
+    "clip_config_revision": "32bd64288804d66eefd0ccbe215aa642df71cc41",
+    "revision": "891ce014a0308386c4d7d25b3dcf436a22db5504"
+  },
+  "git_base_commit": "36c8ee00e3d31913ffbc907eb15e5db970ce14c8",
+  "git_branch": "feat/scientific-evaluation",
+  "historical_cohorts": {
+    "face-dev-01": {
+      "groups": 18,
+      "provenance": "datasets/processed/hidf-v1/face-dev-01/provenance.csv",
+      "samples": 36,
+      "sha256": "8869daac5c1374ecf4f6af1d0f4ce69b95c6696de2f91a686a5f54c1c7bcb4bc"
+    },
+    "pilot": {
+      "groups": 60,
+      "provenance": "datasets/processed/hidf-v1/pilot/provenance.csv",
+      "samples": 120,
+      "sha256": "13746205637625ccdbb6e4b79d91e9cb2e5edb80e576438b0c74e8ac93652201"
+    }
+  },
+  "labels": [
+    "real",
+    "fake"
+  ],
+  "measurement": "Single Docker process and two torch threads, one modality per process, existing paired callback, blank warmup. ru_maxrss is the shared evaluator process, as MiB on Linux.",
+  "model_artifacts": {
+    "clip_config.json": {
+      "bytes": 4519,
+      "sha256": "8a09b467700c58138c29d53c605b34ebc69beaadd13274a8a2af8ad2c2f4032a"
+    },
+    "clip_preprocessor_config.json": {
+      "bytes": 316,
+      "sha256": "910e70b3956ac9879ebc90b22fb3bc8a75b6a0677814500101a4c072bd7857bd"
+    },
+    "face_detection_yunet_2023mar.onnx": {
+      "bytes": 232589,
+      "sha256": "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+    },
+    "gend_config.json": {
+      "bytes": 193,
+      "sha256": "7f2761e13678191774a152121f1630d19baa33a74216dd264d54445d96b16229"
+    },
+    "model.safetensors": {
+      "bytes": 1215928160,
+      "sha256": "d76f0bdfd74a29fe1b1c1b84a80ac92486993e426878e8c7a3944281fbb96833"
+    }
+  },
+  "p95": "nearest rank on evaluated samples",
+  "preserved_output_sha256": {
+    "outputs/hidf-v1-baseline-01/classification_errors.csv": "cff0ca1bd855056b1962771469266c1f9cc77e513e4d2488d491d5afd4d14fe6",
+    "outputs/hidf-v1-baseline-01/metrics.json": "43fbd5fd310bab307a09caeeddffc9f96f59718f0d07110aaedc86db628a7f92",
+    "outputs/hidf-v1-baseline-01/predictions.csv": "76a19382627590851f29903252f612ae9a00db94e7799abf2c581079da095ed2",
+    "outputs/hidf-v1-face-dev-ab-01/classification_errors.csv": "2c2c0f0d6e368b744786282f5228b4833fa001902d734a07d01d84069f79fd6c",
+    "outputs/hidf-v1-face-dev-ab-01/frames.csv": "173658bdcacccb1d21478c412e307379351d94ca39edd898a5a6b737ded5469d",
+    "outputs/hidf-v1-face-dev-ab-01/metrics.json": "2220bddf05e96719b0a39665b8b9a38d6d1c43513735109da51d20c3c54b8897",
+    "outputs/hidf-v1-face-dev-ab-01/predictions.csv": "321addc157baed62b1360b4b6fb6ff0f42ebb077af378ce0367f28521f1ccb65",
+    "outputs/hidf-v1-face-dev-ab-01/reproducibility.json": "3ca764ea8d6037ed6fbe4ac1f4ea8d69dfeb22015eb381b06bbf867fde031d1f",
+    "outputs/hidf-v1-face-dev-review-01/images.jpg": "3ced07b0742ce7ccfa2f9f96f9cbd4116f286d97c5a34172e436e7b0ee567168",
+    "outputs/hidf-v1-face-dev-review-01/review.md": "6b5ae30cdfe8942ee349d20f63e11c6bbdaed9c9822a02fa0cd9899704dcc04c",
+    "outputs/hidf-v1-face-dev-review-01/videos-1.jpg": "d574ee2d21086643831b211b31f0dc34d404fc0159f90760cb1b3edc9d196d05",
+    "outputs/hidf-v1-face-dev-review-01/videos-2.jpg": "72dd6e7359a238732aac371cfef541182ac3de9f3302f5a3c20c758cb80db120",
+    "outputs/hidf-v1-gend-dev-01/classification_errors.csv": "ee3c611a46266742d230af3dd71e6e17898c0ec9acd3a46be0f39c66a490c159",
+    "outputs/hidf-v1-gend-dev-01/development/image/frames.csv": "3b36d66acbc01326f9f2c4049db352fa0acb32f05a3a8ce1015991a6ed34b688",
+    "outputs/hidf-v1-gend-dev-01/development/image/metrics.json": "f150756fe043864cb0c846a13ade50a6863b2acc2988cc5a2de8b40b89db4e84",
+    "outputs/hidf-v1-gend-dev-01/development/image/predictions.csv": "5ae59af4e0b9d6a3da0600bd8e958a0130fa2daf2b285e12e6cf3f216bc99636",
+    "outputs/hidf-v1-gend-dev-01/development/video/frames.csv": "73fc05e2bcfba4811f4143f0a936665be24e27edd99df760175a100173fb4400",
+    "outputs/hidf-v1-gend-dev-01/development/video/metrics.json": "9e85eb7b78ba0dda73b9436a463a24da30be9d63dbe52246acb5ee0bc695eb18",
+    "outputs/hidf-v1-gend-dev-01/development/video/predictions.csv": "7fdf0a7562c696c38850786f4154321f45489bb762fb03fbb7b2c887f359bca7",
+    "outputs/hidf-v1-gend-dev-01/reproducibility.json": "1dd030dccc4d0637b19684387cb43e14c33d7a91e25556db4d2710cd77a7b037",
+    "outputs/hidf-v1-gend-dev-01/smoke/image/frames.csv": "2306d4cc2170a3d48bc93c8543ec0c92b8a1ce07c5ccc3cfc7cf56ffbe55810a",
+    "outputs/hidf-v1-gend-dev-01/smoke/image/metrics.json": "68b322e46a7b7cb02e2117bb45009c73a2fd54b0cedb0485081a1af62a7c54a4",
+    "outputs/hidf-v1-gend-dev-01/smoke/image/predictions.csv": "e48edba7590276e0753dae9a1086fa45f640ebb1c721768a8ff7b64cd79d3164",
+    "outputs/hidf-v1-gend-dev-01/smoke/video/frames.csv": "44ddaad9e489f0302963ff1b7ed3bb4492ba80234c73949d8936ee8228c54321",
+    "outputs/hidf-v1-gend-dev-01/smoke/video/metrics.json": "e3e3b5f85056c2b6861c402e4ea7acb77585234e06ac7dd7e8fda90d4d40de53",
+    "outputs/hidf-v1-gend-dev-01/smoke/video/predictions.csv": "18692716a57264eb4202ec14751681aaa02514cfdc5af39bee86aee9e57cc6d3"
+  },
+  "registered_utc": "2026-12-04T00:04:30.437054+00:00",
+  "settings": {
+    "debug": false,
+    "environment": "development",
+    "image_max_bytes": 10485760,
+    "image_max_pixels": 25000000,
+    "inference_threads": 2,
+    "name": "Deepfake Detection API",
+    "version": "0.1.0",
+    "video_max_bytes": 52428800,
+    "video_max_frames": 12,
+    "video_max_pixels": 8294400,
+    "video_max_seconds": 60.0
+  },
+  "threshold": 0.5,
+  "vit": {
+    "name": "dima806/deepfake_vs_real_image_detection",
+    "revision": "29e4cf9efc543845610045f6ba7e88e5cf9d9301",
+    "weights_sha256": "b38e7d3de2be44b224cb4cffe881a0c4b75f7283c5d4a2017fbadd58bd41fdef"
+  },
+  "yunet": {
+    "face_scale": 1.3,
+    "max_aligned_side": 2048,
+    "max_detect_side": 640,
+    "nms_threshold": 0.3,
+    "revision": "3cc26e7f1014a5ee5d74a42acee58bafc9d0a310",
+    "score_threshold": 0.5
+  }
+}
