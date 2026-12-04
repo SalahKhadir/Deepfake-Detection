@@ -114,3 +114,20 @@ mlruns/
 lightning_logs/
 /ml/experiments/**/artifacts/
 /ml/experiments/**/logs/
+
+# Prepared HiDF face development media and attribution.
+!/datasets/processed/hidf-v1/
+/datasets/processed/hidf-v1/**
+!/datasets/processed/hidf-v1/face-dev-01/
+!/datasets/processed/hidf-v1/face-dev-01/LICENSE.md
+!/datasets/processed/hidf-v1/face-dev-01/media/
+!/datasets/processed/hidf-v1/face-dev-01/media/image/
+!/datasets/processed/hidf-v1/face-dev-01/media/video/
+!/datasets/processed/hidf-v1/face-dev-01/media/image/real/
+!/datasets/processed/hidf-v1/face-dev-01/media/image/fake/
+!/datasets/processed/hidf-v1/face-dev-01/media/video/real/
+!/datasets/processed/hidf-v1/face-dev-01/media/video/fake/
+!/datasets/processed/hidf-v1/face-dev-01/media/image/real/hidf-????????????????????-image-real.png
+!/datasets/processed/hidf-v1/face-dev-01/media/image/fake/hidf-????????????????????-image-fake.png
+!/datasets/processed/hidf-v1/face-dev-01/media/video/real/hidf-????????????????????-video-real.mp4
+!/datasets/processed/hidf-v1/face-dev-01/media/video/fake/hidf-????????????????????-video-fake.mp4
