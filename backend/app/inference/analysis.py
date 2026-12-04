@@ -28,7 +28,11 @@ class Classifier(Protocol):
 
 
 def analyze(
-    source: BinaryIO, media_type: MediaType, detector: Classifier, settings: Settings
+    source: BinaryIO,
+    media_type: MediaType,
+    detector: Classifier,
+    settings: Settings,
+    model: ModelInfo = MODEL_INFO,
 ) -> AnalysisResponse:
     started = perf_counter()
     inference_seconds = 0.0
@@ -66,7 +70,7 @@ def analyze(
         media_type=media_type,
         prediction="fake" if scores.fake >= 0.5 else "real",
         scores=scores,
-        model=MODEL_INFO,
+        model=model,
         processing_time_ms=round((perf_counter() - started) * 1000),
         inference_time_ms=round(inference_seconds * 1000),
         frames_analyzed=len(frames) if media_type == "video" else 1,

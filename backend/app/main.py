@@ -8,7 +8,7 @@ from starlette.concurrency import run_in_threadpool
 
 from app.api.router import api_router
 from app.core.config import Settings
-from app.inference.detector import Detector
+from app.inference.routing import load_detector
 
 settings = Settings()
 logger = logging.getLogger("uvicorn.error")
@@ -17,16 +17,21 @@ logger = logging.getLogger("uvicorn.error")
 @asynccontextmanager
 async def lifespan(application: FastAPI) -> AsyncIterator[None]:
     application.state.inference_lock = asyncio.Lock()
-    try:
-        application.state.detector = await run_in_threadpool(
-            Detector, settings.models_dir, settings.inference_threads
-        )
-    except Exception as error:
-        logger.warning("Detector unavailable at startup: %s", error)
+    config = application.state.settings
+    selected = {"image": config.image_model, "video": config.video_model}
+    loaded = {}
+    for name in dict.fromkeys(selected.values()):
+        try:
+            loaded[name] = await run_in_threadpool(load_detector, name, config)
+        except Exception as error:
+            logger.warning("Detector %s unavailable at startup: %s", name, error)
+    application.state.detectors = {
+        media: loaded.get(name) for media, name in selected.items()
+    }
     try:
         yield
     finally:
-        application.state.detector = None
+        application.state.detectors = {}
 
 
 app = FastAPI(
@@ -37,5 +42,5 @@ app = FastAPI(
     lifespan=lifespan,
 )
 app.state.settings = settings
-app.state.detector = None
+app.state.detectors = {}
 app.include_router(api_router)

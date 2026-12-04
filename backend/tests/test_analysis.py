@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from PIL import Image
 
 from app.inference.analysis import MODEL_INFO
+from app.inference.routing import SelectedDetector
 from app.main import app
 from app.preprocessing import media
 from app.schemas.analysis import Scores
@@ -37,7 +38,7 @@ def image_bytes(image_format: str) -> bytes:
 
 @pytest.mark.parametrize("image_format", ["JPEG", "PNG", "WEBP"])
 def test_image_contract(client, monkeypatch, image_format: str) -> None:
-    monkeypatch.setattr(app.state, "detector", StubDetector())
+    app.state.detectors["image"] = SelectedDetector(StubDetector(), MODEL_INFO)
     response = client.post(
         "/api/v1/analyze/image",
         files={
@@ -69,7 +70,7 @@ def test_image_contract(client, monkeypatch, image_format: str) -> None:
 def test_invalid_and_unsupported_images(
     client, monkeypatch, content: bytes, status: int
 ) -> None:
-    monkeypatch.setattr(app.state, "detector", StubDetector())
+    app.state.detectors["image"] = SelectedDetector(StubDetector(), MODEL_INFO)
     response = client.post(
         "/api/v1/analyze/image", files={"file": ("image.png", content, "image/png")}
     )
@@ -78,7 +79,7 @@ def test_invalid_and_unsupported_images(
 
 
 def test_image_upload_limit(client, monkeypatch) -> None:
-    monkeypatch.setattr(app.state, "detector", StubDetector())
+    app.state.detectors["image"] = SelectedDetector(StubDetector(), MODEL_INFO)
     monkeypatch.setattr(app.state.settings, "image_max_bytes", 20)
     url = "/api/v1/analyze/image"
     assert (
@@ -91,7 +92,7 @@ def test_image_upload_limit(client, monkeypatch) -> None:
 
 
 def test_multipart_and_image_pixel_limits(client, monkeypatch) -> None:
-    monkeypatch.setattr(app.state, "detector", StubDetector())
+    app.state.detectors["image"] = SelectedDetector(StubDetector(), MODEL_INFO)
     monkeypatch.setattr(app.state.settings, "image_max_pixels", 128)
     url = "/api/v1/analyze/image"
     assert client.post(url, json={}).status_code == 422
@@ -119,7 +120,10 @@ def test_model_unavailable(client) -> None:
 def test_video_aggregates_decoded_frames_and_cleans_up(
     client, monkeypatch, tmp_path: Path
 ) -> None:
-    monkeypatch.setattr(app.state, "detector", StubDetector((0.25, 0.875)))
+    app.state.detectors["video"] = SelectedDetector(
+        StubDetector((0.25, 0.875)), MODEL_INFO
+    )
+    app.state.detectors["image"] = app.state.detectors["video"]
     staged = []
     real_temporary_directory = media.TemporaryDirectory
 

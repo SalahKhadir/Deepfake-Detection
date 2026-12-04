@@ -28,7 +28,7 @@ RUN --mount=type=cache,target=/home/app/.cache/uv,uid=1000,gid=1000 uv sync --lo
 COPY --chown=app:app . .
 
 EXPOSE 8000
-HEALTHCHECK --interval=5s --timeout=3s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=5s --timeout=3s --start-period=120s --retries=3 \
     CMD ["python", "-c", "from urllib.request import urlopen; raise SystemExit(urlopen('http://127.0.0.1:8000/health', timeout=2).status != 200)"]
 
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000", "--reload", "--reload-dir", "/app/app"]
