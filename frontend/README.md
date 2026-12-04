@@ -33,7 +33,7 @@ Node 22 satisfies the Next.js and ESLint runtime requirements. React and React D
 
 ## Run in Docker
 
-From the repository root:
+Follow the [onboarding guide](../README.md#run-with-docker) to install both pinned artifact sets and prepare the local `.env`. Then run these commands from the repository root.
 
 ```sh
 docker compose up --build -d --wait
@@ -52,7 +52,7 @@ Edit `frontend/src/` on the host for hot reload. The read-only mount leaves `nod
 
 ## Demonstrate MédiaTrace
 
-Use the locally downloaded pinned model artifacts documented in the [model README](../models/README.md#mvp-detector). After starting Compose, open the frontend and wait for **Modèle prêt**. Choose **Analyse d’image**, select a JPEG, PNG or WebP, and select **Lancer l’analyse**. Then choose **Analyse de vidéo**, select an MP4, MOV or WebM, and run another analysis. Video results show up to 12 sampled timestamps. Select a timestamp to seek when the local video preview supports playback. **Méthodologie** describes how to interpret the scores.
+After starting Compose, open the frontend and wait for **Modèle prêt**. Choose **Analyse d’image**, select a JPEG, PNG or WebP, and select **Lancer l’analyse**. Then choose **Analyse de vidéo**, select an MP4, MOV or WebM, and run another analysis. Video results show up to 12 sampled timestamps. Select a timestamp to seek when the local video preview supports playback. **Méthodologie** describes how to interpret the scores.
 
 The browser uses `GET /api/ready` for model readiness and falls back to `GET /api/health` when it needs to determine whether the backend is reachable. Analysis requests send one multipart field named `file` to `POST /api/v1/analyze/image` or `POST /api/v1/analyze/video`. The proxy streams requests to FastAPI and allows up to 60 seconds for image requests and 180 seconds for video requests. See the [backend API contract](../backend/README.md#analysis-api) for response fields and media limits.
 
