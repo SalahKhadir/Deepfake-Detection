@@ -68,7 +68,7 @@ The application starts with defaults. To override a setting, set the correspondi
 
 ## Run in Docker
 
-Acquire the weights using the copy-paste [model download command](../models/README.md#mvp-detector). From the repository root, run `docker compose up --build -d --wait` to start both services. Use `docker compose ps` to check health and `docker compose logs -f backend` to view API logs. The Next.js server uses `http://backend:8000` inside Compose. `BACKEND_PORT` changes the host-facing port only.
+Follow the [onboarding commands](../README.md#run-with-docker) to install both pinned artifact sets and activate the mixed configuration before starting Compose. Use `docker compose ps` to check health and `docker compose logs -f backend` to view API logs. The Next.js server uses `http://backend:8000` inside Compose. `BACKEND_PORT` changes the host-facing port only.
 
 For a standalone API container:
 
@@ -163,11 +163,11 @@ Review and commit `pyproject.toml` and `uv.lock` together. Rebuild the image and
 
 ## GenD deployment controls
 
-- `DEEPFAKE_API_IMAGE_MODEL=gend` selects GenD for images. The default is `vit`.
+- `DEEPFAKE_API_IMAGE_MODEL=gend` selects GenD for images. `.env.example` selects GenD and the application default is `vit` when the variable is unset.
 - `DEEPFAKE_API_VIDEO_MODEL=vit` is the recommended video setting. Selecting `gend` additionally requires `DEEPFAKE_API_EXPERIMENTAL_GEND_VIDEO=true`. Invalid combinations fail configuration validation.
 - Roll back by setting both models to `vit`, clearing the experimental flag and recreating the backend service. Retain the verified ViT artifacts on disk.
 
-With Docker Compose, set these values in the repository's local `.env`, then use `docker compose up -d --build backend`. The backend loads each selected model once per worker. Start with one worker and `DEEPFAKE_API_INFERENCE_THREADS=2`. The shared inference lock preserves the existing busy HTTP 503 response across both modalities. A mixed configuration loads both checkpoints. Use a load test to choose worker count and memory limits for the target hardware.
+Copy `.env.example` to a new local `.env` or apply its four detector settings to an existing `.env`. Install both ViT and GenD artifacts before using this configuration. The backend loads each selected model once per worker. The example sets `DEEPFAKE_API_INFERENCE_THREADS=2`. Start with one worker. The shared inference lock preserves the existing busy HTTP 503 response across both modalities. Use a load test to choose worker count and memory limits for the target hardware.
 
 For the production service, use the worker command `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1`. This avoids the Compose development reloader. The local measurements below use this single-worker topology.
 
@@ -175,7 +175,7 @@ For the production service, use the worker command `uvicorn app.main:app --host 
 
 GenD uses CLIP ViT-L/14 and a binary LinearNorm head, with YuNet five-landmark alignment, the validated 1.3× framing and CPU FP32. The threshold remains 0.5. The existing FFmpeg sampler and mean frame-score aggregation apply to experimental video inference.
 
-The locked HiDF confirmation used 25 real/fake image pairs and 15 real/fake video pairs. Images passed with 82% accuracy, 80% Fake Recall, 16% FPR and 2.13 s processing P95. Videos reached 86.7% accuracy and 100% Fake Recall with a 12.72 s processing P95, and **failed** the FPR criterion at 26.7%. These results apply to the group-disjoint HiDF confirmation. Video is an experimental opt-in. See the [locked confirmation replay](../ml/evaluation/confirmation/README.md) and [artifact installation](../models/README.md#optional-gend-artifacts).
+The locked HiDF confirmation used 25 real/fake image pairs and 15 real/fake video pairs. Images passed with 82% accuracy, 80% Fake Recall, 16% FPR and 2.13 s processing P95. Videos reached 86.7% accuracy and 100% Fake Recall with a 12.72 s processing P95, and **failed** the FPR criterion at 26.7%. These results apply to the group-disjoint HiDF confirmation. Video is an experimental opt-in. See the [locked confirmation replay](../ml/evaluation/confirmation/README.md) and [artifact installation](../models/README.md#gend-artifacts).
 
 The image results cover frames from face-swap videos within HiDF. General AI-generated images, non-face edits and cross-dataset generalization remain unvalidated. See the [deployment handover](../docs/gend-handover.md).
 
