@@ -1,12 +1,12 @@
 # MédiaTrace GenD handover for Salah
 
-Deploy **GenD for images and ViT for videos** after a local startup and rollback check. The checkout defaults to ViT for both. For this deployment, leave the GenD video opt-in disabled.
+Deploy **GenD for images and ViT for videos** after a local startup and rollback check. `.env.example` selects this configuration with GenD video disabled. The backend uses ViT for both routes when the selectors are unset.
 
 ## Install and activate
 
-From the repository root, build the backend and install both pinned models with the [artifact commands](../models/README.md). The ViT command uses the default installer mode and the GenD command uses `--model gend`. The mixed deployment needs both sets of artifacts. Installation uses the network when files are absent. At runtime, Docker mounts `models/` read-only and the backend verifies the local artifacts before loading them.
+From the repository root, build the backend and install both pinned artifact sets before starting Compose. The [onboarding commands](../README.md#run-with-docker) cover installation, creating a local `.env`, and checking readiness. Installation uses the network when files are absent. At runtime, Docker mounts `models/` read-only and the backend verifies the local artifacts before loading them.
 
-Set these values in the local `.env`.
+Copy `.env.example` to a new local `.env` or apply these settings to an existing `.env`.
 
 ```dotenv
 DEEPFAKE_API_IMAGE_MODEL=gend
