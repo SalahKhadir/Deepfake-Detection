@@ -26,3 +26,14 @@ Use the same pinned command on both workstations. The public download requires a
 | Weight SHA-256 | `b38e7d3de2be44b224cb4cffe881a0c4b75f7283c5d4a2017fbadd58bd41fdef` |
 
 The downloaded files persist on the host across container restarts. The app loads only verified local files and inference works offline. Keep weights, intermediate checkpoints, credentials and signed URLs outside Git. See the [artifact manifest](../backend/app/inference/model_spec.py) for the exact hashes of all three files.
+## Optional GenD artifacts
+
+From the repository root in Windows PowerShell, install the approved artifacts explicitly. This installer uses the network. The server loads and verifies local files at startup. Docker Compose mounts `models/` read-only for normal runtime.
+
+```powershell
+docker compose build backend
+$modelMount = "type=bind,src=$((Get-Location).Path)/models,dst=/models"
+docker run --rm --mount $modelMount deepfake-detection-backend:latest python -m app.inference.download --model gend
+```
+
+The installer reuses verified files and publishes a replacement only after checking the exact size and SHA-256. GenD uses approximately 1.22 GB inside the ignored `models/artifacts/gend-ab/` directory. Its [checkpoint](https://huggingface.co/yermandy/GenD_CLIP_L_14/tree/891ce014a0308386c4d7d25b3dcf436a22db5504) and [YuNet 2023mar](https://huggingface.co/opencv/face_detection_yunet/tree/3cc26e7f1014a5ee5d74a42acee58bafc9d0a310) are MIT-licensed. Exact revisions, filenames and hashes are pinned in [gend_spec.py](../backend/app/inference/gend_spec.py). The standard installer without `--model gend` continues to install the original ViT.

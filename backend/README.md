@@ -1,6 +1,6 @@
 # Backend development
 
-FastAPI runs a pinned pretrained ViT detector on the CPU. Compose connects Next.js to the backend through the `backend` service name. The API serves image and video analysis, model readiness, liveness, OpenAPI, Swagger UI and ReDoc.
+FastAPI runs pinned CPU detectors and defaults to the original pretrained ViT. Compose connects Next.js to the backend through the `backend` service name. The API serves image and video analysis, model readiness, liveness, OpenAPI, Swagger UI and ReDoc.
 
 ## Versions
 
@@ -160,3 +160,32 @@ Edit `backend/pyproject.toml` and regenerate the lockfile with the same Python a
 ```
 
 Review and commit `pyproject.toml` and `uv.lock` together. Rebuild the image and repeat the validation commands.
+
+## GenD deployment controls
+
+- `DEEPFAKE_API_IMAGE_MODEL=gend` selects GenD for images. The default is `vit`.
+- `DEEPFAKE_API_VIDEO_MODEL=vit` is the recommended video setting. Selecting `gend` additionally requires `DEEPFAKE_API_EXPERIMENTAL_GEND_VIDEO=true`. Invalid combinations fail configuration validation.
+- Roll back by setting both models to `vit`, clearing the experimental flag and recreating the backend service. Retain the verified ViT artifacts on disk.
+
+With Docker Compose, set these values in the repository's local `.env`, then use `docker compose up -d --build backend`. The backend loads each selected model once per worker. Start with one worker and `DEEPFAKE_API_INFERENCE_THREADS=2`. The shared inference lock preserves the existing busy HTTP 503 response across both modalities. A mixed configuration loads both checkpoints. Use a load test to choose worker count and memory limits for the target hardware.
+
+For the production service, use the worker command `uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 1`. This avoids the Compose development reloader. The local measurements below use this single-worker topology.
+
+`/health` measures liveness. `/ready` returns 503 when either configured model could not load, and reports the image model when both are available. Analysis endpoints report the selected model for that modality and return 503 when it could not load. Inference failures never trigger a model substitution. A missing face or unusable alignment uses GenD on the full RGB frame. The corresponding log contains only the fallback reason.
+
+GenD uses CLIP ViT-L/14 and a binary LinearNorm head, with YuNet five-landmark alignment, the validated 1.3× framing and CPU FP32. The threshold remains 0.5. The existing FFmpeg sampler and mean frame-score aggregation apply to experimental video inference.
+
+The locked HiDF confirmation used 25 real/fake image pairs and 15 real/fake video pairs. Images passed with 82% accuracy, 80% Fake Recall, 16% FPR and 2.13 s processing P95. Videos reached 86.7% accuracy and 100% Fake Recall with a 12.72 s processing P95, and **failed** the FPR criterion at 26.7%. These results apply to the group-disjoint HiDF confirmation. Video is an experimental opt-in. See the [locked confirmation replay](../ml/evaluation/confirmation/README.md) and [artifact installation](../models/README.md#optional-gend-artifacts).
+
+The image results cover frames from face-swap videos within HiDF. General AI-generated images, non-face edits and cross-dataset generalization remain unvalidated. See the [deployment handover](../docs/gend-handover.md).
+
+### Local deployment measurements
+
+One Uvicorn worker, 2 PyTorch threads, Docker `--network none`, a 5 GiB container limit and the verified read-only model mount. RSS is the Linux worker process measurement. Startup includes artifact verification, model loading and the GenD warmup.
+
+| Configuration | Time to ready | Peak worker RSS | HTTP observations |
+| --- | ---: | ---: | --- |
+| GenD images, ViT videos | 42.60 s | 1,996 MiB | Four sequential images, 1.95–2.93 s (mean 2.35 s); simultaneous images, HTTP 200 in 2.48 s and HTTP 503 in 9 ms |
+| GenD for both routes, experimental | 33.06 s | 1,627 MiB | Two short videos, 8.41 s and 9.35 s; 55.17 s test clip, 4,141,037 bytes, 12 frames, HTTP 200 in 27.85 s |
+
+The image and experimental video regressions each replayed two development samples. Both class scores, labels, video timestamps and per-frame Fake scores matched with zero observed difference at an absolute score tolerance of `1e-6`. The longer clip loops an existing sample. Its latency characterizes this input and worker, with additional headroom needed for larger dimensions and concurrent services. The image healthcheck grants a 120 s startup grace period.

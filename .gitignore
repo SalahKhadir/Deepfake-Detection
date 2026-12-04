@@ -10,6 +10,7 @@ secrets/
 *.pfx
 *.jks
 .netrc
+.npmrc
 id_rsa
 id_ed25519
 credentials.json
@@ -80,8 +81,28 @@ checkpoints/
 /models/**/*.pb
 
 # Uploaded media and local output
+personal/
+private_media/
 uploads/
 uploaded_media/
+# Keep local raster photos and videos out of Git by default.
+*.[aA][vV][iI]
+*.[aA][vV][iI][fF]
+*.[bB][mM][pP]
+*.[gG][iI][fF]
+*.[hH][eE][iI][cCfF]
+*.[jJ][pP][eE][gG]
+*.[jJ][pP][gG]
+*.[mM]4[vV]
+*.[mM][kK][vV]
+*.[mM][oO][vV]
+*.[mM][pP]4
+*.[pP][nN][gG]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[wW][eE][bB][mM]
+*.[wW][eE][bB][pP]
+!/frontend/src/app/icon.png
 tmp/
 temp/
 *.tmp
