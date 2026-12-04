@@ -8,7 +8,7 @@ from starlette.datastructures import FormData, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.requests import ClientDisconnect
 
-from app.inference.analysis import MODEL_INFO, analyze
+from app.inference.analysis import analyze
 from app.preprocessing.media import MediaError
 from app.schemas.analysis import AnalysisResponse, APIError, MediaType, Readiness
 
@@ -85,7 +85,8 @@ async def _read_upload(request: Request, file_limit: int) -> AsyncIterator[FormD
 
 async def _analyze(request: Request, media_type: MediaType) -> AnalysisResponse:
     state = request.app.state
-    if state.detector is None:
+    detector = state.detectors.get(media_type)
+    if detector is None:
         raise HTTPException(503, "Detector model is unavailable.")
     if state.inference_lock.locked():
         raise HTTPException(
@@ -105,7 +106,12 @@ async def _analyze(request: Request, media_type: MediaType) -> AnalysisResponse:
                 raise HTTPException(413, "Upload exceeds the allowed size.")
             try:
                 return await run_in_threadpool(
-                    analyze, upload.file, media_type, state.detector, settings
+                    analyze,
+                    upload.file,
+                    media_type,
+                    detector.classifier,
+                    settings,
+                    detector.model,
                 )
             except MediaError as error:
                 raise HTTPException(error.status_code, str(error)) from error
@@ -113,9 +119,12 @@ async def _analyze(request: Request, media_type: MediaType) -> AnalysisResponse:
 
 @router.get("/ready", responses={503: ANALYSIS_ERRORS[503]})
 def readiness(request: Request) -> Readiness:
-    if request.app.state.detector is None:
+    detectors = request.app.state.detectors
+    image = detectors.get("image")
+    if image is None or detectors.get("video") is None:
         raise HTTPException(503, "Detector model is unavailable.")
-    return Readiness(status="ready", model=MODEL_INFO)
+    # The existing response has one model field. Return the image route's model.
+    return Readiness(status="ready", model=image.model)
 
 
 @router.post(

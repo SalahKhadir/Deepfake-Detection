@@ -90,3 +90,41 @@ The default seed is `mediatrace-hidf-v1`. The sampler ranks groups and their var
 Open the local `review.html` before inference. Verify facial visibility, the visual manipulation in the selected fake frames, official labels and provenance, and every cross-group flag in `near_duplicates.csv`. The 64-bit difference hash compares representative frames. It can miss similar content. Put rejected group IDs in a text file and rerun with `--exclude-groups` and a new output directory. When using identity links to regroup the corpus, review the new group IDs and flags again.
 
 The pilot directory contains `test.csv`, `summary.json`, `provenance.csv`, `exclusions.csv` and the local media. Pass the pilot directory itself as `--dataset-root` when the evaluation is authorized. Keep the source archives, raw metadata and media out of Git. The image task measures frames from HiDF video face swaps. HiDF does not provide a complete identity or source map, and the pretrained checkpoint's training inventory is unavailable. Grouping and deduplication reduce overlap within the pilot. The dataset and model provenance leave possible overlap with pretraining or fine-tuning media.
+
+## Paired face-crop development experiment
+
+Use a fresh output directory and the verified local archives. With the preparation command above, replace the pilot `--output-dir` argument and add these arguments.
+
+```powershell
+'--output-dir', '/processed/hidf-v1/face-dev-01'
+'--split', 'development'
+'--exclude-provenance', '/workspace/datasets/processed/hidf-v1/pilot/provenance.csv'
+'--seed', 'mediatrace-hidf-face-dev-v1'
+'--image-pairs', '12', '--video-pairs', '6'
+```
+
+The development run writes `development.csv` and excludes candidate groups sharing known group, base or donor IDs with the historical pilot. It also rejects reuse of any exact archived source or prepared sample from the supplied provenance. Review the selected media locally before inference. Official archive labels supply ground truth. Appearance, source hashes and known identifiers provide limited evidence about identity and training-set overlap.
+
+From the repository root, use the same read-only workspace and writable `outputs/` mounts as in the PowerShell evaluation command above.
+
+```powershell
+$repo = (Get-Location).Path
+$reports = Join-Path $repo 'outputs'
+New-Item -ItemType Directory -Force -Path $reports | Out-Null
+$dockerArgs = @(
+  'run', '--rm', '--pull=never', '--network', 'none'
+  '--mount', "type=bind,src=$repo,dst=/workspace,readonly"
+  '--mount', "type=bind,src=$reports,dst=/reports"
+  '--workdir', '/workspace', '--env', 'PYTHONPATH=/workspace/backend'
+  'deepfake-detection-backend:latest', 'python', '-B', '-m', 'ml.evaluation.compare_face_crop'
+  '--manifest', '/workspace/datasets/processed/hidf-v1/face-dev-01/development.csv'
+  '--dataset-root', '/workspace/datasets/processed/hidf-v1/face-dev-01'
+  '--models-dir', '/workspace/models', '--split', 'development'
+  '--output-dir', '/reports/hidf-v1-face-dev-ab-01'
+)
+docker @dockerArgs
+```
+
+Both arms score the same decoded image or the same frames at the production timestamps, with the pinned ViT, threshold 0.5, and mean video aggregation. The bundled OpenCV frontal Haar cascade uses grayscale, `scaleFactor=1.1`, `minNeighbors=5` and a minimum size of 24 × 24 pixels. It selects the largest valid box, then the nearest to the image center, then the first in lexicographic coordinate order. The square crop adds 20% of the face box's larger side on each side as bounds allow. A missing face, cascade error or geometrically unusable crop falls back to the full frame. A single synthetic warmup and alternating arm order help reduce measurement order effects.
+
+`predictions.csv` contains one row per sample and arm. `frames.csv` contains matched scores, source-pixel boxes and fallback reasons. `metrics.json` records coverage, paired outcome changes, model and cascade identifiers, and each arm's metrics. Per-arm processing time estimates combine shared decode and orchestration with the measured arm work, including face detection and crop in the focused arm. Inference timing includes the ViT's input processing. These timings describe the paired CPU experiment and do not measure HTTP request latency. Use development results to decide whether to schedule an untouched confirmation run, with the preprocessing settings fixed before sampling it.
